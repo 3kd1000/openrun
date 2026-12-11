@@ -21,7 +21,11 @@ spec:
           restartPolicy: OnFailure
           containers:
             - name: batch-caller
-              image: curlimages/curl:latest
+              # 2026-12-11: :latest 였다. pullPolicy 기본값이 Always 라서 실행마다
+              # 최신 curl 을 받아왔다. n8n 이 재부팅 한 번에 2.46.6 -> 3.5.6 으로
+              # 건너뛴 것과 같은 위험이다. 돌고 있던 다이제스트를 역추적해 고정.
+              image: curlimages/curl:8.24.0
+              imagePullPolicy: IfNotPresent
               command:
                 - /bin/sh
                 - -c
@@ -60,7 +64,11 @@ spec:
           restartPolicy: OnFailure
           containers:
             - name: batch-caller
-              image: curlimages/curl:latest
+              # 2026-12-11: :latest 였다. pullPolicy 기본값이 Always 라서 실행마다
+              # 최신 curl 을 받아왔다. n8n 이 재부팅 한 번에 2.46.6 -> 3.5.6 으로
+              # 건너뛴 것과 같은 위험이다. 돌고 있던 다이제스트를 역추적해 고정.
+              image: curlimages/curl:8.24.0
+              imagePullPolicy: IfNotPresent
               command:
                 - /bin/sh
                 - -c
@@ -99,7 +107,11 @@ spec:
           restartPolicy: OnFailure
           containers:
             - name: batch-caller
-              image: curlimages/curl:latest
+              # 2026-12-11: :latest 였다. pullPolicy 기본값이 Always 라서 실행마다
+              # 최신 curl 을 받아왔다. n8n 이 재부팅 한 번에 2.46.6 -> 3.5.6 으로
+              # 건너뛴 것과 같은 위험이다. 돌고 있던 다이제스트를 역추적해 고정.
+              image: curlimages/curl:8.24.0
+              imagePullPolicy: IfNotPresent
               command:
                 - /bin/sh
                 - -c
@@ -138,7 +150,11 @@ spec:
           restartPolicy: OnFailure
           containers:
             - name: batch-caller
-              image: curlimages/curl:latest
+              # 2026-12-11: :latest 였다. pullPolicy 기본값이 Always 라서 실행마다
+              # 최신 curl 을 받아왔다. n8n 이 재부팅 한 번에 2.46.6 -> 3.5.6 으로
+              # 건너뛴 것과 같은 위험이다. 돌고 있던 다이제스트를 역추적해 고정.
+              image: curlimages/curl:8.24.0
+              imagePullPolicy: IfNotPresent
               command:
                 - /bin/sh
                 - -c

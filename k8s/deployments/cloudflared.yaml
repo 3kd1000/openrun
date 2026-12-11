@@ -1,0 +1,63 @@
+# Cloudflare Tunnel (Named Tunnel) — 모든 공개 호스트가 이 터널을 지난다.
+#
+# 2026-12-11: 이 파일은 "복원된" 것이다.
+#   원래 이 디플로이먼트는 매니페스트 파일 없이 kubectl 로 직접 올라가 있었고
+#   (Helm 도 아니다) 그 파일이 사라져서 코드에 흔적이 없었다.
+#   클러스터에 남아있던 `kubectl.kubernetes.io/last-applied-configuration`
+#   주석에 원래 apply 했던 내용이 그대로 있어서 그걸로 되살렸다.
+#   주석에는 토큰이 참조로만 들어있어 평문 비밀은 섞여있지 않았다 (확인함).
+#
+# 토큰: k8s Secret `openrun-secrets-prod` 의 `CLOUDFLARE_TUNNEL_TOKEN`.
+#   args 의 `$(CLOUDFLARE_TUNNEL_TOKEN)` 는 쉘 치환이 아니라 k8s 가 env 로
+#   채워주는 문법이다.
+#   주의: 이 클러스터는 `k3s secrets-encrypt` 가 Disabled 라서 Secret 은
+#   암호화가 아니다. 토큰은 사실상 state.db 에 평문으로 있다.
+#
+# config 파일은 없다. Named Tunnel 이라 라우팅 규칙(Public Hostname)은
+# Cloudflare 대시보드에 있다. 새 서비스를 붙일 때 이 파드는 손댈 필요가 없고
+# 대시보드에서 대상만 `http://<svc>.<ns>.svc.cluster.local:<port>` 로 추가하면 된다.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cloudflared
+  namespace: openrun
+  labels:
+    app: cloudflared
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: cloudflared
+  template:
+    metadata:
+      labels:
+        app: cloudflared
+    spec:
+      restartPolicy: Always
+      containers:
+        - name: cloudflared
+          # 2026-12-11: :latest 였다. pullPolicy 기본값이 Always 라서 파드가 재시작될
+          # 때마다 최신 cloudflared 를 받아왔다. n8n 이 재부팅 한 번에 2.46.6 -> 3.5.6
+          # 으로 건너뛴 것과 같은 위험이다. 당시 돌고 있던 다이제스트
+          # (sha256:cfe98613...0254) 를 역추적해 이 태그로 고정했다.
+          image: cloudflare/cloudflared:2026.12.0
+          imagePullPolicy: IfNotPresent
+          args:
+            - tunnel
+            - --no-autoupdate
+            - run
+            - --token
+            - $(CLOUDFLARE_TUNNEL_TOKEN)
+          env:
+            - name: CLOUDFLARE_TUNNEL_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: openrun-secrets-prod
+                  key: CLOUDFLARE_TUNNEL_TOKEN
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 100m
+              memory: 128Mi
