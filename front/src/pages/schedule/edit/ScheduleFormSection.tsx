@@ -16,6 +16,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { cn } from "../../../lib/utils";
+import CourtPicker from "../../../components/openrun/court-picker";
 
 // native select에 Input(h-9)과 동일한 높이/스타일 적용
 const selectClassName =
@@ -31,11 +32,26 @@ const generateTimeOptions = () => {
   return options;
 };
 
+
+/**
+ * 표시명 규칙. 서버의 Schedule.syncCourtName() 과 같은 규칙이어야 한다.
+ * 장소 + 번호 + 제목 순으로 있는 것만 이어붙인다.
+ */
+const buildCourtName = (
+  venue: string,
+  no: string | null,
+  title: string | null
+) => [venue, no, title].filter(Boolean).join(" ");
+
 export interface ScheduleFormData {
   clubId?: number;
   scheduledAt: string;
   durationMinutes: number;
+  /** 서버가 파생해 주지만, 구버전 경로 호환을 위해 함께 보낸다 */
   courtName: string;
+  courtVenue: string;
+  courtNo: string | null;
+  title: string | null;
   maxCapacity: number;
   numberOfCourts?: number;
   cost?: number;
@@ -56,6 +72,9 @@ interface ScheduleFormSectionProps {
     scheduledAt?: string;
     durationMinutes?: number;
     courtName?: string;
+    courtVenue?: string;
+    courtNo?: string | null;
+    title?: string | null;
     maxCapacity?: number;
     numberOfCourts?: number;
     cost?: number;
@@ -111,6 +130,10 @@ export const ScheduleFormSection: React.FC<ScheduleFormSectionProps> = ({
     scheduledAt: initialData?.scheduledAt || "",
     durationMinutes: initialData?.durationMinutes || 120,
     courtName: initialData?.courtName || "",
+    // 구버전 데이터에는 courtVenue 가 없다. 그때는 표시명을 통째로 장소로 본다.
+    courtVenue: initialData?.courtVenue || initialData?.courtName || "",
+    courtNo: initialData?.courtNo ?? null,
+    title: initialData?.title ?? null,
     maxCapacity: initialData?.maxCapacity || 4,
     numberOfCourts: initialData?.numberOfCourts || undefined,
     cost: initialData?.cost,
@@ -328,6 +351,9 @@ export const ScheduleFormSection: React.FC<ScheduleFormSectionProps> = ({
       scheduledAt,
       durationMinutes: selectedDuration,
       courtName: formData.courtName,
+      courtVenue: formData.courtVenue,
+      courtNo: formData.courtNo,
+      title: formData.title,
       maxCapacity: formData.maxCapacity,
       numberOfCourts: formData.numberOfCourts,
       cost: formData.cost,
@@ -412,17 +438,49 @@ export const ScheduleFormSection: React.FC<ScheduleFormSectionProps> = ({
         </div>
       </div>
 
-      {/* 코트명 */}
+      {/* 코트: 장소 → 번호 2단계 선택.
+          예전에는 코트명을 매번 타이핑해서 같은 코트가 여러 표기로 갈라졌다. */}
+      <div className="mb-3">
+        <CourtPicker
+          clubId={formData.clubId ?? null}
+          value={{ courtVenue: formData.courtVenue, courtNo: formData.courtNo }}
+          onChange={(v) =>
+            setFormData({
+              ...formData,
+              courtVenue: v.courtVenue,
+              courtNo: v.courtNo,
+              // courtName 은 서버가 다시 만들지만, 화면에서도 즉시 맞춰 보여준다.
+              courtName: buildCourtName(v.courtVenue, v.courtNo, formData.title),
+            })
+          }
+        />
+      </div>
+
+      {/* 일정 제목. 캘린더에 보이는 게 코트명이라, '가을 운동회' 같은 건
+          설명으로 밀면 안 된다. 비우면 "장소 번호" 가 그대로 표시된다. */}
       <div className="mb-3 space-y-1.5">
-        <Label className="text-xs text-muted-foreground">코트명 *</Label>
+        <Label className="text-xs text-muted-foreground">
+          일정 제목 (선택) — 캘린더에 "
+          {buildCourtName(
+            formData.courtVenue || "장소",
+            formData.courtNo,
+            formData.title
+          )}
+          " 로 표시됩니다
+        </Label>
         <Input
           type="text"
-          value={formData.courtName}
-          onChange={(e) =>
-            setFormData({ ...formData, courtName: e.target.value })
-          }
-          placeholder="예: 올림픽공원 테니스장 센터코트"
-          required
+          maxLength={100}
+          value={formData.title ?? ""}
+          onChange={(e) => {
+            const title = e.target.value || null;
+            setFormData({
+              ...formData,
+              title,
+              courtName: buildCourtName(formData.courtVenue, formData.courtNo, title),
+            });
+          }}
+          placeholder="예: 가을 운동회, 교류전"
         />
       </div>
 

@@ -18,7 +18,10 @@ public class ScheduleResponse {
     private final Long clubId;
     private final String clubName;
     private final String scheduleType;
-    private final String courtName;
+    private final String courtName;   // 표시용 파생값. 장소 + (제목 ?? 번호)
+    private final String courtVenue;
+    private final String courtNo;
+    private final String title;
     private final String courtAddress;
     private final String region;
     private final Long createdByUserId;
@@ -61,6 +64,9 @@ public class ScheduleResponse {
                 clubRepository.findById(schedule.getClubId()).map(Club::getName).orElse(null) : null;
 
         this.courtName = schedule.getCourtName();
+        this.courtVenue = schedule.getCourtVenue();
+        this.courtNo = schedule.getCourtNo();
+        this.title = schedule.getTitle();
         this.courtAddress = schedule.getCourtAddress();
         this.region = schedule.getRegion();
         this.createdByUserId = schedule.getCreatedByUserId();

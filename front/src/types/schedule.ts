@@ -6,7 +6,14 @@ export interface Schedule {
   clubId: number | null;
   clubName?: string;
   scheduleType?: ScheduleType;
+  /** 표시용 파생값. 서버가 장소 + (제목 ?? 번호) 로 만든다 */
   courtName: string;
+  /** 코트 장소. 예: 골드 */
+  courtVenue?: string;
+  /** 코트 번호. A/B/C 같은 문자 번호도 있다 */
+  courtNo?: string | null;
+  /** 일정 제목. 비우면 표시명이 "장소 번호" 가 된다 */
+  title?: string | null;
   courtAddress?: string;
   region?: string;
   scheduledAt: string; // ISO 8601 format
@@ -37,7 +44,11 @@ export interface Schedule {
 
 export interface CreateScheduleRequest {
   clubId?: number | null;
-  courtName: string;
+  /** 구버전 호환용. 신규 등록은 courtVenue 를 보낸다 */
+  courtName?: string;
+  courtVenue?: string;
+  courtNo?: string | null;
+  title?: string | null;
   scheduledAt: string; // ISO 8601 format: "2025-12-25T14:00:00"
   durationMinutes?: number; // 소요시간(분), 기본값 120
   numberOfCourts?: number;
@@ -120,4 +131,19 @@ export interface PublicScheduleResponse {
   hostUserId: number;
   matchType?: MatchType;
   durationMinutes?: number;
+}
+
+/**
+ * 일정 등록 화면의 장소/번호 칩 이력.
+ * 서버가 최근 4개월 내 사용 빈도순으로 장소를 주고, 각 장소에서 실제로 쓴
+ * 코트 번호를 함께 준다. courtNos 가 비면 번호 단계를 건너뛴다.
+ */
+export interface VenueSuggestion {
+  venue: string;
+  useCount: number;
+  courtNos: string[];
+}
+
+export interface CourtSuggestionResponse {
+  venues: VenueSuggestion[];
 }
