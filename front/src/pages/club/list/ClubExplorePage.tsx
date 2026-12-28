@@ -6,6 +6,7 @@ import { useAuth } from "../../../contexts/AuthContext";
 import RegionSelector from "../../../components/common/RegionSelector";
 import DateRangePicker from "../../../components/common/DateRangePicker";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { FEATURE_FLAGS } from "../../../config/featureFlags";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -21,6 +22,10 @@ import { ClubSelector } from "../../../components/ClubSelector";
 import { useClubSelectorState } from "../../../hooks/useClubSelectorState";
 
 type TabType = "schedule" | "club";
+
+// 모임 탐색 탭은 게스트 모집과 공개일정만 담고 있다. 둘 다 꺼지면 빈 탭이 되므로 탭 자체를 감춘다.
+const SCHEDULE_EXPLORE_ENABLED: boolean =
+  FEATURE_FLAGS.GUEST_RECRUIT_ENABLED || FEATURE_FLAGS.PUBLIC_SCHEDULE_ENABLED;
 type MatchTypeFilter = "" | "MEN_DOUBLES" | "WOMEN_DOUBLES" | "MIXED_DOUBLES" | "SINGLES";
 
 // URL 파라미터에서 Date 파싱
@@ -84,6 +89,7 @@ const CardSkeleton: React.FC<{ count?: number }> = ({ count = 3 }) => (
 
 // 탭 초기값 결정 (이전 URL 파라미터 호환)
 const resolveInitialTab = (tabParam: string | null, stateTab?: string): TabType => {
+  if (!SCHEDULE_EXPLORE_ENABLED) return "club";
   if (tabParam === "club" || tabParam === "member") return "club";
   if (tabParam === "schedule" || tabParam === "guest" || tabParam === "open") return "schedule";
   if (stateTab === "member" || stateTab === "club") return "club";
@@ -416,12 +422,15 @@ const ClubExplorePage: React.FC = () => {
 
       {/* 탭 + 콘텐츠 */}
       <Tabs value={activeTab} onValueChange={(v) => handleTabChange(v as TabType)}>
-        <TabsList variant="line" className="w-full mb-4">
-          <TabsTrigger value="schedule" className="flex-1">모임 탐색</TabsTrigger>
-          <TabsTrigger value="club" className="flex-1">클럽 탐색</TabsTrigger>
-        </TabsList>
+        {SCHEDULE_EXPLORE_ENABLED && (
+          <TabsList variant="line" className="w-full mb-4">
+            <TabsTrigger value="schedule" className="flex-1">모임 탐색</TabsTrigger>
+            <TabsTrigger value="club" className="flex-1">클럽 탐색</TabsTrigger>
+          </TabsList>
+        )}
 
         {/* 모임 탐색 탭 */}
+        {SCHEDULE_EXPLORE_ENABLED && (
         <TabsContent value="schedule">
           <div className="flex flex-col gap-4 mb-4">
             <div className="flex gap-3">
@@ -575,6 +584,7 @@ const ClubExplorePage: React.FC = () => {
             )}
           </div>
         </TabsContent>
+        )}
 
         {/* 클럽 탐색 탭 */}
         <TabsContent value="club">

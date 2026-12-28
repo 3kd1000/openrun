@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { format } from "date-fns";
-import { X } from "lucide-react";
+import { X, ChevronDown } from "lucide-react";
 import { clubService } from "../../../services/clubService";
 import type { UserResponse } from "../../../services/userService";
 import type { ScheduleTemplate } from "../../../types/scheduleTemplate";
@@ -15,7 +15,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
-import RegionSelector from "../../../components/common/RegionSelector";
+import { cn } from "../../../lib/utils";
 
 // native select에 Input(h-9)과 동일한 높이/스타일 적용
 const selectClassName =
@@ -140,6 +140,16 @@ export const ScheduleFormSection: React.FC<ScheduleFormSectionProps> = ({
     useState<UserResponse | null>(null);
 
   // 참가신청 시작시간 관련 state
+  // 세부 설정 접힘 상태. 기존 일정에 값이 들어 있으면 펼친 채로 시작한다.
+  const [showDetails, setShowDetails] = useState(
+    () =>
+      !!initialData?.cost ||
+      !!initialData?.description ||
+      !!initialData?.numberOfCourts ||
+      !!initialData?.matchType ||
+      (!!initialData?.durationMinutes && initialData.durationMinutes !== 120)
+  );
+
   const [participationStartEnabled, setParticipationStartEnabled] = useState(
     !!initialData?.participationStartAt
   );
@@ -363,8 +373,8 @@ export const ScheduleFormSection: React.FC<ScheduleFormSectionProps> = ({
         />
       )}
 
-      {/* 날짜 / 시간 / 기간 */}
-      <div className="grid grid-cols-3 gap-2 mb-2">
+      {/* 날짜 / 시간 */}
+      <div className="grid grid-cols-2 gap-2 mb-2">
         <div className="min-w-0 space-y-1.5">
           <Label className="text-xs text-muted-foreground">날짜 *</Label>
           <div className="relative min-w-0">
@@ -400,23 +410,6 @@ export const ScheduleFormSection: React.FC<ScheduleFormSectionProps> = ({
             ))}
           </select>
         </div>
-        <div className="min-w-0 space-y-1.5">
-          <Label className="text-xs text-muted-foreground">기간</Label>
-          <select
-            className={selectClassName}
-            value={selectedDuration}
-            onChange={(e) => setSelectedDuration(parseInt(e.target.value))}
-          >
-            <option value={30}>30분</option>
-            <option value={60}>1시간</option>
-            <option value={90}>1시간 30분</option>
-            <option value={120}>2시간</option>
-            <option value={150}>2시간 30분</option>
-            <option value={180}>3시간</option>
-            <option value={240}>4시간</option>
-            <option value={300}>5시간</option>
-          </select>
-        </div>
       </div>
 
       {/* 코트명 */}
@@ -433,32 +426,7 @@ export const ScheduleFormSection: React.FC<ScheduleFormSectionProps> = ({
         />
       </div>
 
-      {/* 코트 주소 */}
-      <div className="mb-3 space-y-1.5">
-        <Label className="text-xs text-muted-foreground">코트 주소</Label>
-        <Input
-          type="text"
-          value={formData.courtAddress || ""}
-          onChange={(e) =>
-            setFormData({ ...formData, courtAddress: e.target.value })
-          }
-          placeholder="예: 서울시 송파구 올림픽로 424"
-        />
-      </div>
-
-      {/* 지역 */}
-      <div className="mb-3 space-y-1.5">
-        <Label className="text-xs text-muted-foreground">지역 - 모집/탐색에서 지역별 노출에 활용됩니다.
-        </Label>
-        <RegionSelector
-          depth1={regionDepth1}
-          depth2={regionDepth2}
-          onChangeDepth1={setRegionDepth1}
-          onChangeDepth2={setRegionDepth2}
-        />
-      </div>
-
-      {/* 최대 정원 / 코트 수 / 모임 타입 */}
+      {/* 최대 정원 */}
       <div className="flex gap-2 mb-2">
         <div className="flex-1 min-w-0 space-y-1.5">
           <Label className="text-xs text-muted-foreground">최대 정원 *</Label>
@@ -475,72 +443,6 @@ export const ScheduleFormSection: React.FC<ScheduleFormSectionProps> = ({
             required
           />
         </div>
-        <div className="flex-1 min-w-0 space-y-1.5">
-          <Label className="text-xs text-muted-foreground">코트 수</Label>
-          <Input
-            type="number"
-            value={formData.numberOfCourts || ""}
-            onChange={(e) =>
-              setFormData({
-                ...formData,
-                numberOfCourts: e.target.value
-                  ? parseInt(e.target.value)
-                  : undefined,
-              })
-            }
-            min="1"
-            placeholder="자동"
-          />
-        </div>
-        <div className="flex-1 min-w-0 space-y-1.5">
-          <Label className="text-xs text-muted-foreground">모임 타입</Label>
-          <select
-            className={selectClassName}
-            value={formData.matchType || "NONE"}
-            onChange={(e) => {
-              const value = e.target.value;
-              setFormData({
-                ...formData,
-                matchType: (value === "NONE" ? null : value) as MatchType,
-              });
-            }}
-          >
-            <option value="NONE">선택안함</option>
-            <option value="MEN_DOUBLES">남복</option>
-            <option value="WOMEN_DOUBLES">여복</option>
-            <option value="MIXED_DOUBLES">혼복</option>
-            <option value="SINGLES">단식</option>
-          </select>
-        </div>
-      </div>
-
-      {/* 참가 비용 */}
-      <div className="mb-3 space-y-1.5">
-        <Label className="text-xs text-muted-foreground">참가 비용</Label>
-        <Input
-          type="number"
-          value={formData.cost || ""}
-          onChange={(e) =>
-            setFormData({
-              ...formData,
-              cost: e.target.value ? parseInt(e.target.value) : undefined,
-            })
-          }
-          placeholder="25000"
-        />
-      </div>
-
-      {/* 설명 */}
-      <div className="mb-3 space-y-1.5">
-        <Label className="text-xs text-muted-foreground">설명</Label>
-        <Textarea
-          value={formData.description}
-          onChange={(e) =>
-            setFormData({ ...formData, description: e.target.value })
-          }
-          placeholder="일정 설명"
-          rows={3}
-        />
       </div>
 
       {/* ── 클럽 일정 설정 (클럽 전용) ── */}
@@ -724,6 +626,110 @@ export const ScheduleFormSection: React.FC<ScheduleFormSectionProps> = ({
               </div>
             )}
           </div>
+        </>
+      )}
+
+      {/* ── 세부 설정 (기본값으로 두는 경우가 많아 접어둔다) ── */}
+      <div className="border-t border-border my-4" />
+      <button
+        type="button"
+        onClick={() => setShowDetails((v) => !v)}
+        className="mb-3 flex w-full items-center justify-between py-1 text-xs font-semibold text-muted-foreground"
+      >
+        <span>세부 설정</span>
+        <ChevronDown
+          size={14}
+          className={cn("transition-transform", showDetails && "rotate-180")}
+        />
+      </button>
+      {showDetails && (
+        <>
+          <div className="grid grid-cols-2 gap-2 mb-2">
+            <div className="min-w-0 space-y-1.5">
+              <Label className="text-xs text-muted-foreground">기간</Label>
+              <select
+                className={selectClassName}
+                value={selectedDuration}
+                onChange={(e) => setSelectedDuration(parseInt(e.target.value))}
+              >
+                <option value={30}>30분</option>
+                <option value={60}>1시간</option>
+                <option value={90}>1시간 30분</option>
+                <option value={120}>2시간</option>
+                <option value={150}>2시간 30분</option>
+                <option value={180}>3시간</option>
+                <option value={240}>4시간</option>
+                <option value={300}>5시간</option>
+              </select>
+            </div>
+          </div>
+          <div className="flex gap-2 mb-2">
+            <div className="flex-1 min-w-0 space-y-1.5">
+              <Label className="text-xs text-muted-foreground">코트 수</Label>
+              <Input
+                type="number"
+                value={formData.numberOfCourts || ""}
+                onChange={(e) =>
+                  setFormData({
+                    ...formData,
+                    numberOfCourts: e.target.value
+                      ? parseInt(e.target.value)
+                      : undefined,
+                  })
+                }
+                min="1"
+                placeholder="자동"
+              />
+            </div>
+            <div className="flex-1 min-w-0 space-y-1.5">
+              <Label className="text-xs text-muted-foreground">모임 타입</Label>
+              <select
+                className={selectClassName}
+                value={formData.matchType || "NONE"}
+                onChange={(e) => {
+                  const value = e.target.value;
+                  setFormData({
+                    ...formData,
+                    matchType: (value === "NONE" ? null : value) as MatchType,
+                  });
+                }}
+              >
+                <option value="NONE">선택안함</option>
+                <option value="MEN_DOUBLES">남복</option>
+                <option value="WOMEN_DOUBLES">여복</option>
+                <option value="MIXED_DOUBLES">혼복</option>
+                <option value="SINGLES">단식</option>
+              </select>
+            </div>
+          </div>
+        {/* 참가 비용 */}
+        <div className="mb-3 space-y-1.5">
+          <Label className="text-xs text-muted-foreground">참가 비용</Label>
+          <Input
+            type="number"
+            value={formData.cost || ""}
+            onChange={(e) =>
+              setFormData({
+                ...formData,
+                cost: e.target.value ? parseInt(e.target.value) : undefined,
+              })
+            }
+            placeholder="25000"
+          />
+        </div>
+
+        {/* 설명 */}
+        <div className="mb-3 space-y-1.5">
+          <Label className="text-xs text-muted-foreground">설명</Label>
+          <Textarea
+            value={formData.description}
+            onChange={(e) =>
+              setFormData({ ...formData, description: e.target.value })
+            }
+            placeholder="일정 설명"
+            rows={3}
+          />
+        </div>
         </>
       )}
 

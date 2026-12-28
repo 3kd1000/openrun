@@ -1,13 +1,12 @@
 import type React from "react";
 import { useState } from "react";
-import { Users, Globe, ChevronLeft, ChevronRight, PenLine, Lightbulb } from "lucide-react";
+import { ChevronLeft, ChevronRight, PenLine, Lightbulb } from "lucide-react";
 import { format } from "date-fns";
 import { AppHeader } from "../../../components/common/AppHeader";
 import { cn } from "../../../lib/utils";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import RegionSelector from "../../../components/common/RegionSelector";
 import type { MatchType } from "../../../types/schedule";
 
 // native select에 Input과 동일한 높이/스타일
@@ -25,11 +24,7 @@ const generateTimeOptions = () => {
 const timeOptions = generateTimeOptions();
 
 export interface WizardData {
-  isPublic: boolean;
   courtName: string;
-  courtAddress: string;
-  regionDepth1: string;
-  regionDepth2: string;
   selectedDate: string;
   selectedTime: string;
   durationMinutes: number;
@@ -41,29 +36,22 @@ export interface WizardData {
 }
 
 interface ScheduleTypeWizardProps {
-  hasClub: boolean;
   onComplete: (data: WizardData, dontShowAgain: boolean) => void;
   onSkip: (dontShowAgain: boolean) => void;
   onBack: () => void;
   defaultDate?: string;
 }
 
-const TOTAL_STEPS = 4;
+const TOTAL_STEPS = 3;
 
-export default function ScheduleTypeWizard({ hasClub, onComplete, onSkip, onBack, defaultDate }: ScheduleTypeWizardProps) {
+export default function ScheduleTypeWizard({ onComplete, onSkip, onBack, defaultDate }: ScheduleTypeWizardProps) {
   const [step, setStep] = useState(1);
   const [dontShowAgain, setDontShowAgain] = useState(false);
 
-  // Step 1: 유형
-  const [selectedType, setSelectedType] = useState<"club" | "public" | null>(null);
-
-  // Step 2: 코트 정보
+  // Step 1: 코트 정보
   const [courtName, setCourtName] = useState("");
-  const [courtAddress, setCourtAddress] = useState("");
-  const [regionDepth1, setRegionDepth1] = useState("");
-  const [regionDepth2, setRegionDepth2] = useState("");
 
-  // Step 3: 일정 정보
+  // Step 2: 일정 정보
   const now = new Date();
   const defaultHour = now.getHours() + 3;
   const defaultDateFallback = defaultHour >= 24
@@ -77,17 +65,16 @@ export default function ScheduleTypeWizard({ hasClub, onComplete, onSkip, onBack
   const [maxCapacity, setMaxCapacity] = useState(4);
   const [numberOfCourts, setNumberOfCourts] = useState<number | undefined>(undefined);
 
-  // Step 4: 추가 정보
+  // Step 3: 추가 정보
   const [cost, setCost] = useState<number | undefined>(undefined);
   const [matchType, setMatchType] = useState<MatchType>(undefined as unknown as MatchType);
   const [description, setDescription] = useState("");
 
   const canNext = () => {
     switch (step) {
-      case 1: return !!selectedType;
-      case 2: return courtName.trim().length > 0;
-      case 3: return !!selectedDate && !!selectedTime && maxCapacity > 0;
-      case 4: return true;
+      case 1: return courtName.trim().length > 0;
+      case 2: return !!selectedDate && !!selectedTime && maxCapacity > 0;
+      case 3: return true;
       default: return false;
     }
   };
@@ -98,11 +85,7 @@ export default function ScheduleTypeWizard({ hasClub, onComplete, onSkip, onBack
     } else {
       // 완료
       onComplete({
-        isPublic: selectedType === "public",
         courtName: courtName.trim(),
-        courtAddress: courtAddress.trim(),
-        regionDepth1,
-        regionDepth2,
         selectedDate,
         selectedTime,
         durationMinutes,
@@ -123,7 +106,7 @@ export default function ScheduleTypeWizard({ hasClub, onComplete, onSkip, onBack
     }
   };
 
-  const stepLabels = ["유형 선택", "코트 정보", "일정 정보", "추가 정보"];
+  const stepLabels = ["코트 정보", "일정 정보", "추가 정보"];
 
   return (
     <div className="page-container">
@@ -172,25 +155,12 @@ export default function ScheduleTypeWizard({ hasClub, onComplete, onSkip, onBack
       {/* Step 내용 */}
       <div className="flex-1">
         {step === 1 && (
-          <Step1TypeSelection
-            selectedType={selectedType}
-            hasClub={hasClub}
-            onSelect={setSelectedType}
-          />
-        )}
-        {step === 2 && (
           <Step2CourtInfo
             courtName={courtName}
             onCourtNameChange={setCourtName}
-            courtAddress={courtAddress}
-            onCourtAddressChange={setCourtAddress}
-            regionDepth1={regionDepth1}
-            regionDepth2={regionDepth2}
-            onRegionDepth1Change={setRegionDepth1}
-            onRegionDepth2Change={setRegionDepth2}
           />
         )}
-        {step === 3 && (
+        {step === 2 && (
           <Step3ScheduleInfo
             selectedDate={selectedDate}
             onDateChange={setSelectedDate}
@@ -204,9 +174,9 @@ export default function ScheduleTypeWizard({ hasClub, onComplete, onSkip, onBack
             onNumberOfCourtsChange={setNumberOfCourts}
           />
         )}
-        {step === 4 && (
+        {step === 3 && (
           <Step4AdditionalInfo
-            isClub={selectedType === "club"}
+            isClub
             cost={cost}
             onCostChange={setCost}
             matchType={matchType}
@@ -258,108 +228,13 @@ export default function ScheduleTypeWizard({ hasClub, onComplete, onSkip, onBack
   );
 }
 
-/* ── Step 1: 유형 선택 ── */
-function Step1TypeSelection({
-  selectedType,
-  hasClub,
-  onSelect,
-}: {
-  selectedType: "club" | "public" | null;
-  hasClub: boolean;
-  onSelect: (type: "club" | "public") => void;
-}) {
-  return (
-    <div className="flex flex-col gap-4 py-2">
-      <div className="text-center">
-        <h2 className="text-base font-semibold text-foreground mb-1">
-          어떤 일정을 만들까요?
-        </h2>
-        <p className="text-xs text-muted-foreground">
-          목적에 맞는 일정 유형을 선택하세요
-        </p>
-      </div>
-
-      <div className="flex flex-col gap-3">
-        <button
-          type="button"
-          disabled={!hasClub}
-          className={cn(
-            "w-full text-left p-4 rounded-lg border-2 transition-all cursor-pointer bg-card",
-            selectedType === "club"
-              ? "border-primary bg-primary/5"
-              : "border-border hover:border-primary/40",
-            !hasClub && "opacity-40 cursor-not-allowed hover:border-border"
-          )}
-          onClick={() => hasClub && onSelect("club")}
-        >
-          <div className="flex items-start gap-3">
-            <Users className={cn(
-              "mt-0.5 h-8 w-8 shrink-0",
-              selectedType === "club" ? "text-primary" : "text-muted-foreground"
-            )} />
-            <div>
-              <h3 className="text-sm font-semibold text-foreground mb-1">클럽일정</h3>
-              <p className="text-xs text-muted-foreground leading-relaxed">
-                소속 클럽 멤버만 참가할 수 있는 일정입니다.
-                클럽 내 코트 예약, 정기 모임 등에 활용하세요.
-              </p>
-              {!hasClub && (
-                <p className="text-xs text-destructive mt-1">
-                  가입한 클럽이 없어 선택할 수 없습니다
-                </p>
-              )}
-            </div>
-          </div>
-        </button>
-
-        <button
-          type="button"
-          className={cn(
-            "w-full text-left p-4 rounded-lg border-2 transition-all cursor-pointer bg-card",
-            selectedType === "public"
-              ? "border-primary bg-primary/5"
-              : "border-border hover:border-primary/40"
-          )}
-          onClick={() => onSelect("public")}
-        >
-          <div className="flex items-start gap-3">
-            <Globe className={cn(
-              "mt-0.5 h-8 w-8 shrink-0",
-              selectedType === "public" ? "text-primary" : "text-muted-foreground"
-            )} />
-            <div>
-              <h3 className="text-sm font-semibold text-foreground mb-1">공개일정</h3>
-              <p className="text-xs text-muted-foreground leading-relaxed">
-                누구나 참가 신청할 수 있는 일정입니다.
-                다른 클럽이나 개인 플레이어와 함께 칠 수 있습니다.
-              </p>
-            </div>
-          </div>
-        </button>
-      </div>
-    </div>
-  );
-}
-
-/* ── Step 2: 코트 정보 ── */
+/* ── Step 1: 코트 정보 ── */
 function Step2CourtInfo({
   courtName,
   onCourtNameChange,
-  courtAddress,
-  onCourtAddressChange,
-  regionDepth1,
-  regionDepth2,
-  onRegionDepth1Change,
-  onRegionDepth2Change,
 }: {
   courtName: string;
   onCourtNameChange: (v: string) => void;
-  courtAddress: string;
-  onCourtAddressChange: (v: string) => void;
-  regionDepth1: string;
-  regionDepth2: string;
-  onRegionDepth1Change: (v: string) => void;
-  onRegionDepth2Change: (v: string) => void;
 }) {
   return (
     <div className="flex flex-col gap-4 py-2">
@@ -368,8 +243,6 @@ function Step2CourtInfo({
           어디에서 만나나요?
         </h2>
         <p className="text-xs text-muted-foreground leading-relaxed">
-          코트 이름은 필수입니다. 주소와 지역은 나중에 수정할 수 있어요.
-          <br />
           자주 쓰는 코트는 <span className="font-semibold text-foreground">즐겨찾기</span>로 저장해두면 다음에 바로 불러올 수 있습니다.
         </p>
       </div>
@@ -385,26 +258,7 @@ function Step2CourtInfo({
             autoFocus
           />
         </div>
-        <div className="space-y-1.5">
-          <Label className="text-xs text-muted-foreground">코트 주소</Label>
-          <Input
-            type="text"
-            value={courtAddress}
-            onChange={(e) => onCourtAddressChange(e.target.value)}
-            placeholder="예: 서울시 송파구 올림픽로 424"
-          />
-        </div>
-        <div className="space-y-1.5">
-          <Label className="text-xs text-muted-foreground">지역</Label>
-          <RegionSelector
-            depth1={regionDepth1}
-            depth2={regionDepth2}
-            onChangeDepth1={onRegionDepth1Change}
-            onChangeDepth2={onRegionDepth2Change}
-          />
-        </div>
       </div>
-
     </div>
   );
 }
