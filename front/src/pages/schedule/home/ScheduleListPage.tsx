@@ -1,6 +1,7 @@
 import React, {
   useState,
   useEffect,
+  useLayoutEffect,
   useRef,
   useCallback,
   useMemo,
@@ -266,6 +267,13 @@ const ScheduleListPage: React.FC = () => {
       const response = await scheduleService.getSchedulesByCursor(
         selectedClubId, pastCursor, "PAST", INITIAL_PAGE_SIZE, pastCursorId
       );
+      // 앞에 끼워 넣기 직전의 문서 높이/스크롤을 적어 둔다.
+      // DOM 반영 뒤 useLayoutEffect 가 늘어난 높이만큼 되돌려, 보던 위치가
+      // 아래로 밀리지 않게 한다.
+      prependAnchorRef.current = {
+        height: document.documentElement.scrollHeight,
+        top: window.scrollY,
+      };
       setSchedules(prev => dedupeById([...response.content, ...prev]));
       setPastCursor(response.nextCursor);
       setPastCursorId(response.nextCursorId ?? null);
@@ -312,7 +320,9 @@ const ScheduleListPage: React.FC = () => {
       },
       // 센티넬이 4px짜리라 끝에 정확히 닿아야만 걸린다. 화면 밖 200px을 미리
       // 감지 범위로 잡아 스크롤이 끝에 닿기 전에 다음 장을 불러온다.
-      { threshold: 0, rootMargin: "200px 0px 0px 0px" }
+      // 상단은 하단보다 보수적으로 잡는다. 과거 로딩은 prepend라 화면이
+      // 밀리는 쪽이어서, 너무 일찍 당기면 연쇄로 불러온다.
+      { threshold: 0, rootMargin: "80px 0px 0px 0px" }
     );
 
     const bottomObserver = new IntersectionObserver(
@@ -335,6 +345,17 @@ const ScheduleListPage: React.FC = () => {
     // loading 이면 리스트가 렌더되기 전이라 센티넬 ref 가 null 이고, 그러면
     // observe 가 한 번도 안 걸린 채로 끝난다. 목록이 그려진 뒤 다시 붙여야 한다.
   }, [viewMode, scheduleMode, hasMorePast, hasMoreFuture, loadingPast, loadingFuture, loadMorePast, loadMoreFuture, loading, schedules.length]);
+
+  // 과거 일정 prepend 후 스크롤 보정.
+  // 페인트 전에 돌려야 사용자가 밀리는 장면을 보지 않는다. (이 앱은 SSR이
+  // 아닌 Vite SPA라 useLayoutEffect 가 첫 페인트를 앞설 수 있다.)
+  useLayoutEffect(() => {
+    const anchor = prependAnchorRef.current;
+    if (!anchor) return;
+    prependAnchorRef.current = null;
+    const delta = document.documentElement.scrollHeight - anchor.height;
+    if (delta !== 0) window.scrollTo(0, anchor.top + delta);
+  }, [schedules]);
 
   // 캘린더뷰: 이전 달 이동 시 과거 일정 추가 로드
   useEffect(() => {
@@ -440,6 +461,14 @@ const ScheduleListPage: React.FC = () => {
     setOpenRunUiSettings({ scheduleViewMode: viewMode });
   }, [viewMode]);
 
+  // 리스트뷰를 떠나거나 클럽이 바뀌면 "오늘로 1회 스크롤"을 다시 허용한다.
+  useEffect(() => {
+    if (viewMode !== "list") scrolledToTodayRef.current = false;
+  }, [viewMode]);
+  useEffect(() => {
+    scrolledToTodayRef.current = false;
+  }, [selectedClubId, scheduleMode]);
+
   // 캘린더 월 변경 시 sessionStorage에 저장 (뒤로가기 복귀 시 유지)
   useEffect(() => {
     sessionStorage.setItem("openrun_calendar_date", calendarDate.toISOString());
@@ -447,6 +476,17 @@ const ScheduleListPage: React.FC = () => {
 
   // 일정상세에서 복귀 시 저장된 스크롤 위치 복원 (필터/뷰모드 무관)
   const scrollRestoredRef = useRef(false);
+
+  // 오늘로 자동 스크롤은 "리스트뷰 진입당 1회"만 한다.
+  // 예전에는 schedules.length 가 바뀔 때마다 다시 돌았는데, 무한스크롤로
+  // 한 장 더 불러오면 바로 그 length 가 바뀐다. 그래서 아래로 스크롤 ->
+  // 추가 로드 -> 오늘로 smooth 스크롤 복귀 -> 그 과정에서 상단 센티넬이
+  // 시야에 들어와 과거까지 추가 로드 -> 또 복귀, 가 반복되며 화면이 튕겼다.
+  const scrolledToTodayRef = useRef(false);
+
+  // 과거 일정을 앞에 끼워 넣으면 보던 내용이 그만큼 아래로 밀린다.
+  // prepend 직전의 높이/스크롤을 적어 두고, DOM 반영 직후 차이만큼 되돌린다.
+  const prependAnchorRef = useRef<{ height: number; top: number } | null>(null);
   useEffect(() => {
     if (scrollRestoredRef.current) return;
     if (
@@ -491,6 +531,9 @@ const ScheduleListPage: React.FC = () => {
   // 리스트뷰 진입 시 오늘 날짜로 스크롤 (복원이 없을 때만)
   useEffect(() => {
     if (scrollRestoredRef.current) return;
+    // 이미 한 번 맞춰 놨으면 목록이 늘어나도 건드리지 않는다. 사용자가
+    // 스크롤해서 보고 있는 위치를 빼앗지 않기 위한 가드다.
+    if (scrolledToTodayRef.current) return;
     if (
       viewMode === "list" &&
       (schedules.length > 0 || personalSchedules.length > 0) &&
@@ -507,6 +550,7 @@ const ScheduleListPage: React.FC = () => {
             behavior: "smooth",
             block: "center",
           });
+          scrolledToTodayRef.current = true;
           return true;
         }
         return false;
