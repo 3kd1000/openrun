@@ -65,32 +65,51 @@ public interface ScheduleRepository extends JpaRepository<Schedule, Long>, JpaSp
     Page<Schedule> findByClubIdOrderByScheduledAtDesc(Long clubId, Pageable pageable);
 
     /**
-     * 커서 기반 페이지네이션: 과거 방향 (pivotDate 이전, 내림차순)
-     * Infinite Scroll 리스트뷰용
+     * 커서 기반 페이지네이션: 과거 방향 (커서 이전, 내림차순)
+     * Infinite Scroll 리스트뷰 / 캘린더뷰용
+     *
+     * 커서가 (scheduledAt, id) 복합인 이유:
+     * 같은 시각에 일정이 여러 건 등록되는 일이 흔하다(정기모임을 한 번에 16건
+     * 올리는 식). scheduledAt 하나만 커서로 쓰면 경계가 타이 그룹 한가운데를
+     * 가르고, 다음 페이지에서
+     *   - 부등호가 < 면 같은 시각의 나머지가 통째로 누락되고
+     *   - 부등호가 <= 면 이미 보낸 것이 다시 와서 중복된다.
+     * id를 2차 키로 묶고 ORDER BY에도 같은 순서를 주면 경계가 한 행으로
+     * 확정되어 누락도 중복도 없다.
+     *
+     * 첫 페이지는 cursorId에 Long.MAX_VALUE를 넘겨 "그 시각 전체"를 포함시킨다.
      */
     @Query("""
         SELECT s FROM Schedule s
-        WHERE s.clubId = :clubId AND s.scheduledAt < :pivotDate
-        ORDER BY s.scheduledAt DESC
+        WHERE s.clubId = :clubId
+          AND (s.scheduledAt < :cursorAt
+               OR (s.scheduledAt = :cursorAt AND s.id < :cursorId))
+        ORDER BY s.scheduledAt DESC, s.id DESC
     """)
     List<Schedule> findByClubIdPast(
             @Param("clubId") Long clubId,
-            @Param("pivotDate") LocalDateTime pivotDate,
+            @Param("cursorAt") LocalDateTime cursorAt,
+            @Param("cursorId") Long cursorId,
             Pageable pageable
     );
 
     /**
-     * 커서 기반 페이지네이션: 미래 방향 (pivotDate 이후, 오름차순)
-     * Infinite Scroll 리스트뷰용
+     * 커서 기반 페이지네이션: 미래 방향 (커서 이후, 오름차순)
+     * 복합 커서를 쓰는 이유는 findByClubIdPast 주석 참고.
+     *
+     * 첫 페이지는 cursorId에 0을 넘겨 "그 시각 전체"를 포함시킨다.
      */
     @Query("""
         SELECT s FROM Schedule s
-        WHERE s.clubId = :clubId AND s.scheduledAt >= :pivotDate
-        ORDER BY s.scheduledAt ASC
+        WHERE s.clubId = :clubId
+          AND (s.scheduledAt > :cursorAt
+               OR (s.scheduledAt = :cursorAt AND s.id > :cursorId))
+        ORDER BY s.scheduledAt ASC, s.id ASC
     """)
     List<Schedule> findByClubIdFuture(
             @Param("clubId") Long clubId,
-            @Param("pivotDate") LocalDateTime pivotDate,
+            @Param("cursorAt") LocalDateTime cursorAt,
+            @Param("cursorId") Long cursorId,
             Pageable pageable
     );
 

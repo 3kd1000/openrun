@@ -6,6 +6,9 @@ export interface ScheduleCursorResponse {
   content: Schedule[];
   hasMore: boolean;
   nextCursor: string | null;  // ISO 8601 날짜 문자열
+  // 같은 scheduledAt에 일정이 여러 건이면 시각만으로는 페이지 경계가 정해지지
+  // 않는다(정기모임 일괄 등록 등). id를 2차 키로 함께 넘겨 경계를 확정한다.
+  nextCursorId: number | null;
   size: number;
 }
 
@@ -123,10 +126,12 @@ export const scheduleService = {
     clubId: number,
     pivotDate: string,
     direction: CursorDirection = 'FUTURE',
-    size: number = 30
+    size: number = 30,
+    /** 2페이지부터 넘기는 2차 커서. 첫 페이지는 생략하면 서버가 그 시각 전체를 포함한다. */
+    cursorId?: number | null
   ): Promise<ScheduleCursorResponse> => {
     const response = await axiosInstance.get('/schedules/cursor', {
-      params: { clubId, pivotDate, direction, size }
+      params: { clubId, pivotDate, direction, size, ...(cursorId != null ? { cursorId } : {}) }
     });
     return response.data;
   },

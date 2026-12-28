@@ -155,28 +155,34 @@ public class ScheduleService {
      * @param size 조회할 개수
      * @return 커서 응답 (content는 오름차순으로 정렬하여 반환)
      */
-    public ScheduleCursorResponse getSchedulesByClubIdPast(Long clubId, LocalDateTime pivotDate, int size) {
-        List<Schedule> schedules = scheduleRepository.findByClubIdPast(
-                clubId, pivotDate, org.springframework.data.domain.PageRequest.of(0, size + 1)
-        );
+    public ScheduleCursorResponse getSchedulesByClubIdPast(Long clubId, LocalDateTime cursorAt, Long cursorId, int size) {
+        // 첫 페이지는 커서 id가 없다. 그 시각의 일정을 전부 포함시키려면
+        // 내림차순에서는 가장 큰 id부터 시작해야 한다.
+        Long effectiveCursorId = cursorId != null ? cursorId : Long.MAX_VALUE;
+
+        List<Schedule> schedules = new java.util.ArrayList<>(scheduleRepository.findByClubIdPast(
+                clubId, cursorAt, effectiveCursorId, org.springframework.data.domain.PageRequest.of(0, size + 1)
+        ));
 
         boolean hasMore = schedules.size() > size;
         if (hasMore) {
             schedules = schedules.subList(0, size);
         }
 
+        // 경계는 뒤집기 전에 잡는다. 내림차순 조회의 마지막 = 가장 오래된 일정.
+        Schedule boundary = schedules.isEmpty() ? null : schedules.get(schedules.size() - 1);
+
         // 내림차순으로 조회했으므로 오름차순으로 뒤집어서 반환 (프론트에서 prepend 시 순서 맞춤)
         Collections.reverse(schedules);
 
-        LocalDateTime nextCursor = hasMore && !schedules.isEmpty()
-                ? schedules.get(0).getScheduledAt()  // 가장 오래된 일정의 날짜가 다음 커서
-                : null;
+        LocalDateTime nextCursor = hasMore && boundary != null ? boundary.getScheduledAt() : null;
+        Long nextCursorId = hasMore && boundary != null ? boundary.getId() : null;
 
         List<ScheduleResponse> content = schedules.stream()
                 .map(schedule -> new ScheduleResponse(schedule, clubRepository, userRepository))
                 .collect(Collectors.toList());
 
-        return new ScheduleCursorResponse(content, hasMore, nextCursor, content.size());
+        return new ScheduleCursorResponse(content, hasMore, nextCursor, nextCursorId, content.size());
     }
 
     /**
@@ -188,25 +194,31 @@ public class ScheduleService {
      * @param size 조회할 개수
      * @return 커서 응답
      */
-    public ScheduleCursorResponse getSchedulesByClubIdFuture(Long clubId, LocalDateTime pivotDate, int size) {
-        List<Schedule> schedules = scheduleRepository.findByClubIdFuture(
-                clubId, pivotDate, org.springframework.data.domain.PageRequest.of(0, size + 1)
-        );
+    public ScheduleCursorResponse getSchedulesByClubIdFuture(Long clubId, LocalDateTime cursorAt, Long cursorId, int size) {
+        // 첫 페이지는 커서 id가 없다. 그 시각의 일정을 전부 포함시키려면
+        // 오름차순에서는 가장 작은 id보다 앞에서 시작해야 한다.
+        Long effectiveCursorId = cursorId != null ? cursorId : 0L;
+
+        List<Schedule> schedules = new java.util.ArrayList<>(scheduleRepository.findByClubIdFuture(
+                clubId, cursorAt, effectiveCursorId, org.springframework.data.domain.PageRequest.of(0, size + 1)
+        ));
 
         boolean hasMore = schedules.size() > size;
         if (hasMore) {
             schedules = schedules.subList(0, size);
         }
 
-        LocalDateTime nextCursor = hasMore && !schedules.isEmpty()
-                ? schedules.get(schedules.size() - 1).getScheduledAt()  // 가장 미래 일정의 날짜가 다음 커서
-                : null;
+        // 오름차순 조회의 마지막 = 가장 미래 일정. 이 한 행이 다음 페이지의 경계다.
+        Schedule boundary = schedules.isEmpty() ? null : schedules.get(schedules.size() - 1);
+
+        LocalDateTime nextCursor = hasMore && boundary != null ? boundary.getScheduledAt() : null;
+        Long nextCursorId = hasMore && boundary != null ? boundary.getId() : null;
 
         List<ScheduleResponse> content = schedules.stream()
                 .map(schedule -> new ScheduleResponse(schedule, clubRepository, userRepository))
                 .collect(Collectors.toList());
 
-        return new ScheduleCursorResponse(content, hasMore, nextCursor, content.size());
+        return new ScheduleCursorResponse(content, hasMore, nextCursor, nextCursorId, content.size());
     }
 
     /**

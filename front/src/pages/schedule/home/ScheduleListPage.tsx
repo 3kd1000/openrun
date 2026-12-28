@@ -123,6 +123,10 @@ const ScheduleListPage: React.FC = () => {
   // Infinite Scroll 커서 기반 상태
   const [pastCursor, setPastCursor] = useState<string | null>(null);
   const [futureCursor, setFutureCursor] = useState<string | null>(null);
+  // 커서는 (scheduledAt, id) 복합이다. 같은 시각에 일정이 여러 건 등록되는 일이
+  // 흔해서(정기모임 일괄 등록) 시각만으로는 페이지 경계가 정해지지 않는다.
+  const [pastCursorId, setPastCursorId] = useState<number | null>(null);
+  const [futureCursorId, setFutureCursorId] = useState<number | null>(null);
   const [hasMorePast, setHasMorePast] = useState(true);
   const [hasMoreFuture, setHasMoreFuture] = useState(true);
   const [loadingPast, setLoadingPast] = useState(false);
@@ -130,6 +134,12 @@ const ScheduleListPage: React.FC = () => {
   const topSentinelRef = useRef<HTMLDivElement>(null);
   const bottomSentinelRef = useRef<HTMLDivElement>(null);
   const INITIAL_PAGE_SIZE = 30;
+  // 커서 경계가 겹쳐 같은 일정이 두 번 올 수 있다. 리스트 key가 schedule.id라
+  // 중복이 들어가면 렌더가 깨진다. 먼저 들어온 것을 남기고 걸러낸다.
+  const dedupeById = <T extends { id: number }>(items: T[]): T[] => {
+    const seen = new Set<number>();
+    return items.filter((it) => (seen.has(it.id) ? false : (seen.add(it.id), true)));
+  };
   const [firstFutureIndex, setFirstFutureIndex] = useState<number>(0);
 
   const openScheduleIdFromState = useMemo(() => {
@@ -212,6 +222,8 @@ const ScheduleListPage: React.FC = () => {
       setFirstFutureIndex(pastResponse.content.length);
       setPastCursor(pastResponse.nextCursor);
       setFutureCursor(futureResponse.nextCursor);
+      setPastCursorId(pastResponse.nextCursorId ?? null);
+      setFutureCursorId(futureResponse.nextCursorId ?? null);
       setHasMorePast(pastResponse.hasMore);
       setHasMoreFuture(futureResponse.hasMore);
 
@@ -252,17 +264,18 @@ const ScheduleListPage: React.FC = () => {
     setLoadingPast(true);
     try {
       const response = await scheduleService.getSchedulesByCursor(
-        selectedClubId, pastCursor, "PAST", INITIAL_PAGE_SIZE
+        selectedClubId, pastCursor, "PAST", INITIAL_PAGE_SIZE, pastCursorId
       );
-      setSchedules(prev => [...response.content, ...prev]);
+      setSchedules(prev => dedupeById([...response.content, ...prev]));
       setPastCursor(response.nextCursor);
+      setPastCursorId(response.nextCursorId ?? null);
       setHasMorePast(response.hasMore);
     } catch (err) {
       console.error("과거 일정 로드 실패:", err);
     } finally {
       setLoadingPast(false);
     }
-  }, [hasMorePast, loadingPast, selectedClubId, pastCursor]);
+  }, [hasMorePast, loadingPast, selectedClubId, pastCursor, pastCursorId]);
 
   // 미래 일정 추가 로드
   const loadMoreFuture = useCallback(async () => {
@@ -274,17 +287,18 @@ const ScheduleListPage: React.FC = () => {
     setLoadingFuture(true);
     try {
       const response = await scheduleService.getSchedulesByCursor(
-        selectedClubId, futureCursor, "FUTURE", INITIAL_PAGE_SIZE
+        selectedClubId, futureCursor, "FUTURE", INITIAL_PAGE_SIZE, futureCursorId
       );
-      setSchedules(prev => [...prev, ...response.content]);
+      setSchedules(prev => dedupeById([...prev, ...response.content]));
       setFutureCursor(response.nextCursor);
+      setFutureCursorId(response.nextCursorId ?? null);
       setHasMoreFuture(response.hasMore);
     } catch (err) {
       console.error("미래 일정 로드 실패:", err);
     } finally {
       setLoadingFuture(false);
     }
-  }, [hasMoreFuture, loadingFuture, selectedClubId, futureCursor]);
+  }, [hasMoreFuture, loadingFuture, selectedClubId, futureCursor, futureCursorId]);
 
   // Intersection Observer
   useEffect(() => {
@@ -296,7 +310,9 @@ const ScheduleListPage: React.FC = () => {
           loadMorePast();
         }
       },
-      { threshold: 0.1 }
+      // 센티넬이 4px짜리라 끝에 정확히 닿아야만 걸린다. 화면 밖 200px을 미리
+      // 감지 범위로 잡아 스크롤이 끝에 닿기 전에 다음 장을 불러온다.
+      { threshold: 0, rootMargin: "200px 0px 0px 0px" }
     );
 
     const bottomObserver = new IntersectionObserver(
@@ -305,7 +321,7 @@ const ScheduleListPage: React.FC = () => {
           loadMoreFuture();
         }
       },
-      { threshold: 0.1 }
+      { threshold: 0, rootMargin: "0px 0px 200px 0px" }
     );
 
     if (topSentinelRef.current) topObserver.observe(topSentinelRef.current);
@@ -315,7 +331,10 @@ const ScheduleListPage: React.FC = () => {
       topObserver.disconnect();
       bottomObserver.disconnect();
     };
-  }, [viewMode, scheduleMode, hasMorePast, hasMoreFuture, loadingPast, loadingFuture, loadMorePast, loadMoreFuture]);
+    // loading / schedules.length 가 의존성에 있어야 한다. 최초 실행 시점에
+    // loading 이면 리스트가 렌더되기 전이라 센티넬 ref 가 null 이고, 그러면
+    // observe 가 한 번도 안 걸린 채로 끝난다. 목록이 그려진 뒤 다시 붙여야 한다.
+  }, [viewMode, scheduleMode, hasMorePast, hasMoreFuture, loadingPast, loadingFuture, loadMorePast, loadMoreFuture, loading, schedules.length]);
 
   // 캘린더뷰: 이전 달 이동 시 과거 일정 추가 로드
   useEffect(() => {
@@ -330,6 +349,24 @@ const ScheduleListPage: React.FC = () => {
       loadMorePast();
     }
   }, [calendarDate, viewMode, scheduleMode, hasMorePast, loadingPast, schedules, loadMorePast]);
+
+  // 캘린더뷰: 다음 달 이동 시 미래 일정 추가 로드
+  //
+  // 위 과거 방향의 짝이다. 이게 없어서 캘린더뷰는 초기 FUTURE 한 페이지(30건)
+  // 밖의 미래 일정을 영원히 못 불러왔다. 리스트뷰는 하단 센티넬이 있지만
+  // 캘린더뷰에는 스크롤 센티넬이 없어서 달 이동으로 직접 걸어 줘야 한다.
+  useEffect(() => {
+    if (viewMode !== "calendar" || scheduleMode !== "club") return;
+    if (!hasMoreFuture || loadingFuture || schedules.length === 0) return;
+
+    const newestScheduleDate = new Date(schedules[schedules.length - 1].scheduledAt);
+    const viewingMonthStart = new Date(calendarDate.getFullYear(), calendarDate.getMonth(), 1);
+    const newestMonthStart = new Date(newestScheduleDate.getFullYear(), newestScheduleDate.getMonth(), 1);
+
+    if (viewingMonthStart >= newestMonthStart) {
+      loadMoreFuture();
+    }
+  }, [calendarDate, viewMode, scheduleMode, hasMoreFuture, loadingFuture, schedules, loadMoreFuture]);
 
   // 개인 일정 조회
   const loadPersonalSchedules = useCallback(async () => {
