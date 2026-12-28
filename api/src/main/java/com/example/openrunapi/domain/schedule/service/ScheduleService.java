@@ -12,6 +12,7 @@ import com.example.openrunapi.domain.schedule.model.Schedule;
 import com.example.openrunapi.domain.schedule.model.ScheduleParticipant;
 import com.example.openrunapi.domain.schedule.model.MatchType;
 import com.example.openrunapi.domain.schedule.model.ScheduleType;
+import com.example.openrunapi.domain.schedule.model.dto.CourtSuggestionResponse;
 import com.example.openrunapi.domain.schedule.model.dto.CreateScheduleRequest;
 import com.example.openrunapi.domain.schedule.model.dto.UpdateScheduleRequest;
 import com.example.openrunapi.domain.schedule.model.dto.ScheduleResponse;
@@ -341,6 +342,9 @@ public class ScheduleService {
 
         schedule.update(
                 request.getCourtName(),
+                request.getCourtVenue(),
+                request.getCourtNo(),
+                request.getTitle(),
                 request.getScheduledAt(),
                 request.getMaxCapacity(),
                 request.getCost(),
@@ -1345,4 +1349,59 @@ public class ScheduleService {
         participantRepository.saveAll(participants);
         log.info("참가자 상태 업데이트 완료");
     }
+
+    /** 장소 칩을 만들 때 거슬러 보는 기간. 운영 데이터상 이 범위가 적중률이 가장 좋았다. */
+    private static final int VENUE_LOOKBACK_MONTHS = 4;
+    /** 칩으로 띄울 장소 개수. 6개면 운영 데이터의 92% 를 덮는다. */
+    private static final int VENUE_SUGGESTION_LIMIT = 6;
+
+    /**
+     * 일정 등록 화면의 장소/번호 칩 이력을 만든다.
+     *
+     * 최근 기간 안에 쓴 장소가 하나도 없으면(새 클럽, 오래 쉰 클럽) 기간 제한
+     * 없이 다시 조회한다. 그래야 빈 화면 대신 뭐라도 고를 게 나온다.
+     */
+    @Transactional(readOnly = true)
+    public CourtSuggestionResponse getCourtSuggestions(Long clubId) {
+        LocalDateTime since = LocalDateTime.now().minusMonths(VENUE_LOOKBACK_MONTHS);
+        List<Object[]> usage = scheduleRepository.findVenueUsage(clubId, since);
+        if (usage.isEmpty()) {
+            usage = scheduleRepository.findVenueUsage(clubId, LocalDateTime.of(1970, 1, 1, 0, 0));
+        }
+
+        Map<String, List<String>> nosByVenue = new HashMap<>();
+        for (Object[] row : scheduleRepository.findCourtNosByClub(clubId)) {
+            String venue = (String) row[0];
+            String no = (String) row[1];
+            if (venue == null || no == null) continue;
+            nosByVenue.computeIfAbsent(venue, k -> new ArrayList<>()).add(no);
+        }
+        // 숫자 번호를 숫자답게, 문자 번호는 그 뒤에 알파벳순으로 세운다.
+        // 이렇게 하지 않으면 1, 10, 2 순서로 나와 칩이 어색해진다.
+        nosByVenue.values().forEach(list -> list.sort(COURT_NO_ORDER));
+
+        List<CourtSuggestionResponse.VenueSuggestion> venues = usage.stream()
+                .filter(row -> row[0] != null)
+                .limit(VENUE_SUGGESTION_LIMIT)
+                .map(row -> {
+                    String venue = (String) row[0];
+                    long count = ((Number) row[1]).longValue();
+                    return new CourtSuggestionResponse.VenueSuggestion(
+                            venue, count, nosByVenue.getOrDefault(venue, List.of()));
+                })
+                .toList();
+
+        return new CourtSuggestionResponse(venues);
+    }
+
+    /** 숫자 번호 먼저 오름차순, 그다음 문자 번호 알파벳순 */
+    private static final Comparator<String> COURT_NO_ORDER = (a, b) -> {
+        boolean na = a.chars().allMatch(Character::isDigit);
+        boolean nb = b.chars().allMatch(Character::isDigit);
+        if (na && nb) return Integer.compare(Integer.parseInt(a), Integer.parseInt(b));
+        if (na) return -1;
+        if (nb) return 1;
+        return a.compareTo(b);
+    };
+
 }

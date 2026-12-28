@@ -157,4 +157,40 @@ public interface ScheduleRepository extends JpaRepository<Schedule, Long>, JpaSp
      */
     @Query("SELECT COUNT(s) FROM Schedule s WHERE s.scheduleType = 'PUBLIC' AND s.createdByUserId = :userId")
     long countPublicSchedulesByCreator(@Param("userId") Long userId);
+
+    /**
+     * 일정 등록 화면의 장소 칩용 이력.
+     *
+     * 최근 N개월 안에 쓴 장소를 빈도순으로 준다. 최근순이 아니라 빈도순인 이유는
+     * '골드1~6' 처럼 번갈아 쓰는 코트가 많아 최근 몇 칸이 금방 밀리기 때문이다.
+     * 운영 데이터 기준 최근순 5개는 36%, 빈도순 5개는 61%, 최근 4개월 내
+     * 빈도순은 68% 를 덮었다.
+     *
+     * 반환: [0] 장소(String), [1] 사용 횟수(Long)
+     */
+    @Query("""
+        SELECT s.courtVenue, COUNT(s)
+          FROM Schedule s
+         WHERE s.clubId = :clubId
+           AND s.scheduledAt >= :since
+         GROUP BY s.courtVenue
+         ORDER BY COUNT(s) DESC, MAX(s.scheduledAt) DESC
+    """)
+    List<Object[]> findVenueUsage(@Param("clubId") Long clubId,
+                                  @Param("since") LocalDateTime since);
+
+    /**
+     * 각 장소에서 실제로 쓴 코트 번호. 고정 다이얼 대신 이 목록을 칩으로 띄운다.
+     * 기간 제한을 두지 않는 이유: 번호는 코트의 물리적 구성이라 잘 바뀌지 않고,
+     * 가끔 쓰는 번호가 빠지면 사용자가 직접 입력으로 떨어지기 때문이다.
+     *
+     * 반환: [0] 장소(String), [1] 번호(String)
+     */
+    @Query("""
+        SELECT DISTINCT s.courtVenue, s.courtNo
+          FROM Schedule s
+         WHERE s.clubId = :clubId
+           AND s.courtNo IS NOT NULL
+    """)
+    List<Object[]> findCourtNosByClub(@Param("clubId") Long clubId);
 }

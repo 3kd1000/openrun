@@ -29,6 +29,7 @@ import DrawCreateModal from "../draw/DrawCreateModal";
 import DrawViewModal from "../draw/DrawViewModal";
 import ParticipantManagementModal from "../edit/ParticipantManagementModal";
 import ScheduleFormSection from "../edit/ScheduleFormSection";
+import type { ScheduleFormData } from "../edit/ScheduleFormSection";
 import ScheduleBallUsageSection from "../../../components/ball/ScheduleBallUsageSection";
 import {
   validateParticipation,
@@ -451,21 +452,9 @@ export default function ScheduleDetailPage() {
   };
 
   // 편집 모드 저장
-  const handleEditSubmit = async (data: {
-    clubId?: number;
-    scheduledAt: string;
-    durationMinutes: number;
-    courtName: string;
-    maxCapacity: number;
-    numberOfCourts?: number;
-    cost?: number;
-    description: string;
-    reservedByUserId?: number;
-    participationStartAt: string | null;
-    matchType?: MatchType;
-    courtAddress?: string;
-    region?: string;
-  }) => {
+  // 폼이 넘겨주는 모양을 여기서 또 적어두면 필드가 늘 때마다 어긋난다.
+  // ScheduleFormSection 이 내보내는 타입을 그대로 쓴다.
+  const handleEditSubmit = async (data: ScheduleFormData) => {
     if (!schedule) {
       setError("일정 정보를 불러오는 중입니다.");
       throw new Error("일정 정보를 불러오는 중입니다.");
@@ -499,6 +488,9 @@ export default function ScheduleDetailPage() {
         scheduledAt: data.scheduledAt,
         durationMinutes: data.durationMinutes,
         courtName: data.courtName,
+        courtVenue: data.courtVenue,
+        courtNo: data.courtNo,
+        title: data.title,
         maxCapacity: data.maxCapacity,
         numberOfCourts: data.numberOfCourts || undefined,
         cost: data.cost,
@@ -589,6 +581,9 @@ export default function ScheduleDetailPage() {
             scheduledAt: `${selectedDate}T${selectedTime}:00`,
             durationMinutes: schedule.durationMinutes || 120,
             courtName: formData.courtName,
+            courtVenue: schedule.courtVenue,
+            courtNo: schedule.courtNo,
+            title: schedule.title,
             maxCapacity: formData.maxCapacity,
             numberOfCourts: schedule.numberOfCourts || undefined,
             cost: formData.cost,

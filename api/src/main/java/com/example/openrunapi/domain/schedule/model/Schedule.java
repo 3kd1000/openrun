@@ -32,8 +32,24 @@ public class Schedule {
     @Column(name = "club_id")
     private Long clubId;
 
+    /**
+     * 표시용 파생값이다. 직접 세팅하지 말고 syncCourtName() 으로만 갱신한다.
+     * 규칙: 장소 + (제목 ?? 번호). 화면 12곳과 검색이 이 값을 읽는다.
+     */
     @Column(name = "court_name", length = 100, nullable = false)
     private String courtName;
+
+    /** 코트 장소. 예: 골드, 공세, 기흥 */
+    @Column(name = "court_venue", length = 100, nullable = false)
+    private String courtVenue;
+
+    /** 코트 번호. 숫자만이 아니라 A/B/C 도 있어 문자열이다 */
+    @Column(name = "court_no", length = 10)
+    private String courtNo;
+
+    /** 일정 제목. 비우면 표시명이 "장소 번호" 가 된다 */
+    @Column(name = "title", length = 100)
+    private String title;
 
     @Column(name = "scheduled_at", nullable = false)
     private LocalDateTime scheduledAt;
@@ -117,13 +133,17 @@ public class Schedule {
     private LocalDateTime updatedAt;
 
     @Builder
-    public Schedule(Long clubId, String courtName, LocalDateTime scheduledAt,
+    public Schedule(Long clubId, String courtName, String courtVenue, String courtNo, String title,
+                    LocalDateTime scheduledAt,
                     Integer maxCapacity, BigDecimal cost, String description, Long reservedByUserId,
                     LocalDateTime participationStartAt, MatchType matchType, Integer durationMinutes,
                     Integer numberOfCourts, String courtAddress, String region, Long createdByUserId,
                     ScheduleType scheduleType) {
         this.clubId = clubId;
-        this.courtName = courtName;
+        this.courtVenue = resolveVenue(courtVenue, courtName);
+        this.courtNo = blankToNull(courtNo);
+        this.title = blankToNull(title);
+        syncCourtName();
         this.scheduledAt = scheduledAt;
         this.maxCapacity = maxCapacity;
         this.cost = cost;
@@ -139,11 +159,15 @@ public class Schedule {
         this.scheduleType = scheduleType != null ? scheduleType : ScheduleType.CLUB;
     }
 
-    public void update(String courtName, LocalDateTime scheduledAt,
+    public void update(String courtName, String courtVenue, String courtNo, String title,
+                       LocalDateTime scheduledAt,
                        Integer maxCapacity, BigDecimal cost, String description, Long reservedByUserId,
                        LocalDateTime participationStartAt, MatchType matchType, Integer durationMinutes,
                        Integer numberOfCourts) {
-        this.courtName = courtName;
+        this.courtVenue = resolveVenue(courtVenue, courtName);
+        this.courtNo = blankToNull(courtNo);
+        this.title = blankToNull(title);
+        syncCourtName();
         this.scheduledAt = scheduledAt;
         this.maxCapacity = maxCapacity;
         this.cost = cost;
@@ -153,6 +177,47 @@ public class Schedule {
         this.matchType = matchType;
         this.durationMinutes = durationMinutes != null ? durationMinutes : 120;
         this.numberOfCourts = numberOfCourts;
+    }
+
+    /**
+     * 표시명을 장소 + 번호 + 제목 순으로 이어 만든다.
+     *
+     * 처음에는 제목이 번호 자리를 대신하게 만들었는데, 그러면 '골드 4' 에
+     * '운동회' 를 붙였을 때 표시명이 '골드 운동회' 가 되어 코트 번호가 사라진다.
+     * 번호는 어느 코트로 가야 하는지를 가리키므로 빠지면 안 된다.
+     * 셋을 다 이어도 과거 데이터는 그대로 재현된다. 제목이 달린 건들은
+     * 전부 번호가 없는 장소였기 때문이다 (펀펀 정기모임, 파미르 가을 운동회).
+     *
+     * 예) 골드 + 4            -> "골드 4"
+     *     골드 + 4 + 운동회    -> "골드 4 운동회"
+     *     펀펀 + 정기모임       -> "펀펀 정기모임"
+     *     공세                -> "공세"
+     */
+    private void syncCourtName() {
+        StringBuilder sb = new StringBuilder(this.courtVenue);
+        if (this.courtNo != null) sb.append(' ').append(this.courtNo);
+        if (this.title != null) sb.append(' ').append(this.title);
+        String name = sb.toString();
+        // court_name 은 varchar(100) 이다. 넘치면 뒤를 자른다.
+        this.courtName = name.length() > 100 ? name.substring(0, 100) : name;
+    }
+
+    /**
+     * 구버전 클라이언트는 아직 courtName 만 보낸다. 그 경우 통째로 장소로 받는다.
+     * 새 클라이언트가 courtVenue 를 보내면 그쪽이 우선이다.
+     */
+    private static String resolveVenue(String courtVenue, String courtName) {
+        String v = blankToNull(courtVenue);
+        if (v != null) return v;
+        String n = blankToNull(courtName);
+        if (n != null) return n;
+        throw new IllegalArgumentException("코트 장소가 비어 있다. courtVenue 또는 courtName 중 하나는 있어야 한다.");
+    }
+
+    private static String blankToNull(String s) {
+        if (s == null) return null;
+        String t = s.trim();
+        return t.isEmpty() ? null : t;
     }
 
     public void incrementParticipants() {

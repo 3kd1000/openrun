@@ -7,6 +7,7 @@ import com.example.openrunapi.domain.draw.model.dto.DrawResponse;
 import com.example.openrunapi.domain.draw.service.DrawService;
 import com.example.openrunapi.domain.schedule.model.dto.BatchParticipationRequest;
 import com.example.openrunapi.domain.schedule.model.dto.BatchParticipationResponse;
+import com.example.openrunapi.domain.schedule.model.dto.CourtSuggestionResponse;
 import com.example.openrunapi.domain.schedule.model.dto.CreateScheduleRequest;
 import com.example.openrunapi.domain.schedule.model.dto.UpdateScheduleRequest;
 import com.example.openrunapi.domain.schedule.model.dto.ScheduleResponse;
@@ -234,6 +235,21 @@ public class ScheduleController {
     ) {
         List<PublicRecruitScheduleResponse> list = scheduleService.getPublicRecruitSchedules(type, matchType, fromDate, toDate, limit);
         return ResponseEntity.ok(list);
+    }
+
+    /**
+     * 일정 등록 화면의 장소/번호 칩 이력 조회.
+     *
+     * 코트명을 매번 타이핑하던 걸 없애기 위한 엔드포인트다. 클럽이 최근 쓴
+     * 장소를 빈도순으로, 각 장소에서 실제로 쓴 코트 번호와 함께 준다.
+     */
+    @GetMapping("/court-suggestions")
+    public ResponseEntity<CourtSuggestionResponse> getCourtSuggestions(
+            @RequestParam Long clubId,
+            @AuthenticationPrincipal UserDetails userDetails
+    ) {
+        requireUserId(userDetails);
+        return ResponseEntity.ok(scheduleService.getCourtSuggestions(clubId));
     }
 
     /**

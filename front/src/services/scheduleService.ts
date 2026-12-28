@@ -1,5 +1,5 @@
 import axiosInstance from './api/axiosInstance';
-import type { Schedule, CreateScheduleRequest, CreatePublicScheduleRequest, PublicScheduleResponse, Participant } from '../types/schedule';
+import type { Schedule, CreateScheduleRequest, CreatePublicScheduleRequest, PublicScheduleResponse, Participant, CourtSuggestionResponse } from '../types/schedule';
 
 // 커서 기반 페이지네이션 응답 타입
 export interface ScheduleCursorResponse {
@@ -16,6 +16,17 @@ export interface ScheduleCursorResponse {
 export type CursorDirection = 'PAST' | 'FUTURE';
 
 export const scheduleService = {
+  /**
+   * 일정 등록 화면의 장소/번호 칩 이력 조회.
+   * 코트명을 매번 타이핑하지 않게 하려고 둔 것이다.
+   */
+  getCourtSuggestions: async (clubId: number): Promise<CourtSuggestionResponse> => {
+    const response = await axiosInstance.get('/schedules/court-suggestions', {
+      params: { clubId },
+    });
+    return response.data;
+  },
+
   // 일정 생성
   createSchedule: async (data: CreateScheduleRequest): Promise<Schedule> => {
     const response = await axiosInstance.post('/schedules', data);
