@@ -117,6 +117,7 @@ public class ScheduleController {
             @AuthenticationPrincipal UserDetails userDetails,
             @RequestParam Long clubId,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime pivotDate,
+            @RequestParam(required = false) Long cursorId,
             @RequestParam(defaultValue = "FUTURE") String direction,
             @RequestParam(defaultValue = "30") int size) {
 
@@ -128,11 +129,13 @@ public class ScheduleController {
         // size 제한 (최대 50)
         int limitedSize = Math.min(size, 50);
 
+        // cursorId는 2페이지부터 온다. 첫 페이지(없음)는 서비스에서 그 시각 전체를
+        // 포함하도록 경계값으로 채운다.
         ScheduleCursorResponse response;
         if ("PAST".equalsIgnoreCase(direction)) {
-            response = scheduleService.getSchedulesByClubIdPast(clubId, pivotDate, limitedSize);
+            response = scheduleService.getSchedulesByClubIdPast(clubId, pivotDate, cursorId, limitedSize);
         } else {
-            response = scheduleService.getSchedulesByClubIdFuture(clubId, pivotDate, limitedSize);
+            response = scheduleService.getSchedulesByClubIdFuture(clubId, pivotDate, cursorId, limitedSize);
         }
 
         return ResponseEntity.ok(response);

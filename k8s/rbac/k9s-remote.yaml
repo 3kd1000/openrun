@@ -1,0 +1,143 @@
+# 원격(윈도우 데스크탑 WSL)에서 k9s 로 이 클러스터를 보기 위한 계정.
+#
+# 2026-12-11 에 만들었다. 왜:
+#   그 전에는 `/etc/rancher/k3s/k3s.yaml` 을 복사한 파일(`~/openrun/openrun-config`)을
+#   썼다. 문제가 두 가지였다.
+#     1. 그 인증서는 O=system:masters, 즉 **cluster-admin 전권**이다. k9s 로 보기만
+#        하는 데 전권이 나갈 이유가 없다.
+#     2. 복사본이라 k3s 의 자동 갱신 대상이 아니었고, 1년 뒤 조용히 만료됐다
+#        (2026-10-17 만료, 발견 당시 55일 지나 Unauthorized).
+#   그래서 ServiceAccount + 만료 없는 토큰 + 범위를 좁힌 RBAC 으로 바꿨다.
+#
+# 네트워크: 6443 을 외부에 열지 않는다. SSH 터널로만 접근한다.
+#   (데스크탑) ssh -N -L 6443:127.0.0.1:6443 -i key.pem ubuntu@<서버>
+#
+# 권한 범위
+#   - 클러스터 전체: 읽기 전용(view). view 는 Secret 과 nodes 를 포함하지 않는다.
+#   - nodes 와 메트릭: view 에 없어서 k9s 의 노드/CPU/메모리 화면이 안 나온다. 그것만 따로 준다.
+#   - openrun / family-apps: 운영 조작(파드 삭제=재시작, 스케일, exec, 로그, 포트포워드).
+#   - kube-system 은 읽기만. RBAC 조작 불가.
+#
+# 처음에 내장 `edit` 롤을 쓰려 했는데 확인해보니 `edit` 은 secrets 에 대해
+# get/list/watch **그리고** create/delete/patch/update 를 전부 가진다.
+# k9s 로 파드를 재시작하려고 비밀 읽기/쓰기 권한까지 줄 이유가 없어서,
+# secrets 를 아예 빼고 필요한 동작만 적은 커스텀 롤(k9s-remote-ops)로 바꿨다.
+# 비밀을 봐야 하면 서버에서 `kubectl` 로 본다.
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: k9s-remote
+  namespace: kube-system
+---
+# view 에는 nodes 와 metrics.k8s.io 가 없다. k9s 가 노드/CPU/메모리를 보려면 필요하다.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: k9s-remote-nodes-metrics
+rules:
+  - apiGroups: [""]
+    resources: ["nodes", "nodes/status"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["metrics.k8s.io"]
+    resources: ["pods", "nodes"]
+    verbs: ["get", "list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: k9s-remote-view
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: view
+subjects:
+  - kind: ServiceAccount
+    name: k9s-remote
+    namespace: kube-system
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: k9s-remote-nodes-metrics
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: k9s-remote-nodes-metrics
+subjects:
+  - kind: ServiceAccount
+    name: k9s-remote
+    namespace: kube-system
+---
+# 읽기는 위의 view 가 담당한다. 여기에는 **바꾸는 동작과 서브리소스만** 적는다.
+# secrets 는 어떤 verb 로도 들어있지 않다.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: k9s-remote-ops
+rules:
+  # 파드 삭제 = 재시작. k9s 에서 가장 많이 쓰는 동작.
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["delete"]
+  # 로그 보기 / 셸 들어가기 / 포트포워드
+  - apiGroups: [""]
+    resources: ["pods/log"]
+    verbs: ["get", "list"]
+  - apiGroups: [""]
+    resources: ["pods/exec", "pods/attach", "pods/portforward"]
+    verbs: ["create", "get"]
+  # 스케일 조정과 rollout restart (patch 로 어노테이션을 건드린다)
+  - apiGroups: ["apps"]
+    resources: ["deployments", "statefulsets", "daemonsets", "replicasets"]
+    verbs: ["patch", "update", "delete"]
+  - apiGroups: ["apps"]
+    resources: ["deployments/scale", "statefulsets/scale", "replicasets/scale"]
+    verbs: ["patch", "update"]
+  # CronJob 을 손으로 한 번 돌리거나 멈추기
+  - apiGroups: ["batch"]
+    resources: ["jobs"]
+    verbs: ["create", "delete"]
+  - apiGroups: ["batch"]
+    resources: ["cronjobs"]
+    verbs: ["patch", "update"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: k9s-remote-ops
+  namespace: openrun
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: k9s-remote-ops
+subjects:
+  - kind: ServiceAccount
+    name: k9s-remote
+    namespace: kube-system
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: k9s-remote-ops
+  namespace: family-apps
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: k9s-remote-ops
+subjects:
+  - kind: ServiceAccount
+    name: k9s-remote
+    namespace: kube-system
+---
+# k8s 1.24+ 는 ServiceAccount 에 토큰을 자동 생성하지 않는다.
+# `kubectl create token` 은 기한이 있어서 또 조용히 만료된다.
+# 그래서 Secret 으로 만료 없는 토큰을 만든다.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: k9s-remote-token
+  namespace: kube-system
+  annotations:
+    kubernetes.io/service-account.name: k9s-remote
+type: kubernetes.io/service-account-token

@@ -7,7 +7,10 @@ replicaCount: 2
 # 이미지 설정
 image:
   repository: ghcr.io/3kd1000/openrun-frontend
-  tag: "latest"
+  # 비워 둔다. CI 가 --set image.tag=<git sha> 로 넘긴다.
+  # 전에는 "latest" 였는데, 수동 helm upgrade 한 번에 :latest 가 배포되는
+  # 뇌관이었다. 템플릿의 required 가 이제 그 경우를 막는다.
+  tag: ""
   pullPolicy: Always
 
 # 사이트 URL (동적 OG 태그용)

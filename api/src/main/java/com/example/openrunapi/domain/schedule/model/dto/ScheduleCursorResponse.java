@@ -15,6 +15,7 @@ import java.util.List;
 public class ScheduleCursorResponse {
     private List<ScheduleResponse> content;
     private boolean hasMore;
-    private LocalDateTime nextCursor;  // 다음 조회 시 사용할 커서 (마지막 일정의 scheduledAt)
+    private LocalDateTime nextCursor;  // 다음 조회 시 사용할 커서 (경계 일정의 scheduledAt)
+    private Long nextCursorId;         // 같은 scheduledAt이 여러 건일 때 경계를 확정하는 2차 키
     private int size;
 }

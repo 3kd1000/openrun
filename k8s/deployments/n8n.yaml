@@ -20,7 +20,13 @@ spec:
     spec:
       containers:
       - name: n8n
-        image: n8nio/n8n:latest
+        # 2026-12-11: :latest 였다. pullPolicy가 Always라 파드가 재시작될
+        # 때마다 최신 n8n을 받아 왔고, 서버 재부팅 한 번에 2.46.6 -> 3.5.6으로
+        # 메이저 버전이 건너뛰어졌다. DB 스키마가 같이 마이그레이션되어
+        # 되돌릴 수도 없었고, 새 버전이 메모리 512Mi를 넘겨 기동도 못 했다.
+        # 올릴 때는 이 줄을 사람이 고쳐서 올린다.
+        image: n8nio/n8n:3.5.6
+        imagePullPolicy: IfNotPresent
         ports:
         - containerPort: 5678
 
@@ -118,10 +124,14 @@ spec:
         # === 리소스 제한 ===
         resources:
           requests:
-            memory: "256Mi"
+            memory: "512Mi"
             cpu: "100m"
           limits:
-            memory: "512Mi"
+            # 2026-12-11: 512Mi였는데 n8n이 기동하다 heap OOM으로 죽었다
+            # (exit 134). image가 :latest + pullPolicy Always라 파드가
+            # 재시작될 때마다 최신 n8n으로 조용히 갈아타는데, 새 버전이
+            # 512Mi 안에 안 들어갔다. 서버 메모리는 24G 중 20G가 놀고 있다.
+            memory: "1536Mi"
             cpu: "500m"
 
       # === 볼륨 정의 ===

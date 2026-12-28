@@ -20,7 +20,12 @@ spec:
     spec:
       containers:
       - name: frontend
-        image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+        # image.tag 는 CI 가 --set image.tag=<git sha> 로 넘긴다.
+        # 2026-12-11: values-prod.yaml 에 tag: "latest" 가 기본값으로 박혀 있었다.
+        # CI 는 항상 --set 으로 덮지만, 손으로 `helm upgrade` 를 한 번 하면
+        # 조용히 :latest 가 배포됐다. required 로 바꿔서 그 경우 배포 전에
+        # 실패하게 한다.
+        image: "{{ .Values.image.repository }}:{{ required "image.tag 가 비어 있다. CI 는 --set image.tag=<git sha> 로 넘긴다. 수동 배포라면 태그를 직접 지정할 것." .Values.image.tag }}"
         imagePullPolicy: {{ .Values.image.pullPolicy }}
         ports:
         - containerPort: {{ .Values.service.port }}
