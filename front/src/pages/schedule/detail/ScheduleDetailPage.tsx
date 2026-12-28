@@ -640,21 +640,23 @@ export default function ScheduleDetailPage() {
             <Pin size={14} className="mr-1" />
             {schedule.pinned ? "고정 해제" : "일정 고정"}
           </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            className={cn(
-              "text-xs",
-              schedule.guestRecruitOpen
-                ? "border-slate-400 bg-slate-50 text-slate-700"
-                : "text-muted-foreground"
-            )}
-            onClick={handleToggleGuestRecruit}
-            disabled={loading}
-          >
-            <Users size={14} className="mr-1" />
-            {schedule.guestRecruitOpen ? "게스트 모집 중단" : "게스트 모집"}
-          </Button>
+          {FEATURE_FLAGS.GUEST_RECRUIT_ENABLED && (
+            <Button
+              variant="outline"
+              size="sm"
+              className={cn(
+                "text-xs",
+                schedule.guestRecruitOpen
+                  ? "border-slate-400 bg-slate-50 text-slate-700"
+                  : "text-muted-foreground"
+              )}
+              onClick={handleToggleGuestRecruit}
+              disabled={loading}
+            >
+              <Users size={14} className="mr-1" />
+              {schedule.guestRecruitOpen ? "게스트 모집 중단" : "게스트 모집"}
+            </Button>
+          )}
           {FEATURE_FLAGS.INTERCLUB_ENABLED && (
             <Button
               variant="outline"

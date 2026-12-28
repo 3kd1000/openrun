@@ -88,7 +88,7 @@ const featureCards = [
   {
     icon: Search,
     title: "클럽 탐색",
-    desc: "지역별 검색, 게스트 모집",
+    desc: "클럽 이름으로 검색",
   },
 ];
 
