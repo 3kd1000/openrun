@@ -575,7 +575,6 @@ export default function ScheduleDetailPage() {
         </div>
         <ScheduleFormSection
           mode="update"
-          currentUserId={currentUserId}
           initialData={{
             clubId: schedule.clubId ?? 0,
             scheduledAt: `${selectedDate}T${selectedTime}:00`,
