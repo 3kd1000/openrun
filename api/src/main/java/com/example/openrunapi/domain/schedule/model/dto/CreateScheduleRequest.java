@@ -33,8 +33,11 @@ public class CreateScheduleRequest {
     @Size(max = 100, message = "장소는 100자를 초과할 수 없습니다.")
     private String courtVenue;
 
-    /** 코트 번호. A/B/C 같은 문자 번호도 있어 문자열이다 */
-    @Size(max = 10, message = "코트 번호는 10자를 초과할 수 없습니다.")
+    /**
+     * 코트 번호. A/B/C 같은 문자 번호도 있어 문자열이다.
+     * 코트를 여러 개 쓰면 쉼표로 이어붙인다: "1,6".
+     */
+    @Size(max = 40, message = "코트 번호는 40자를 초과할 수 없습니다.")
     private String courtNo;
 
     /** 일정 제목. 비우면 표시명이 "장소 번호" 가 된다 */
