@@ -20,9 +20,6 @@ import ClubManagePolicyPage from "./pages/club/manage/ClubManagePolicyPage";
 import ClubManageAwardPage from "./pages/club/manage/ClubManageAwardPage";
 import ClubCreateOnboardingPage from "./pages/club/create/ClubCreateOnboardingPage";
 import ClubEntryRedirectPage from "./pages/club/home/ClubEntryRedirectPage";
-import GuestRecruitPage from "./pages/club/recruit/GuestRecruitPage";
-import InterclubRecruitPage from "./pages/club/recruit/InterclubRecruitPage";
-import ScheduleRecruitPage from "./pages/schedule/recruit/ScheduleRecruitPage";
 import ClubRecruitManagePage from "./pages/club/manage/ClubRecruitManagePage";
 import ClubNoticeManagePage from "./pages/club/manage/ClubNoticeManagePage";
 import ClubTransferOwnershipPage from "./pages/club/manage/ClubTransferOwnershipPage";
@@ -32,9 +29,6 @@ import PrivacyPolicyPage from "./pages/PrivacyPolicyPage";
 import LicensePage from "./pages/more/LicensePage";
 import OAuthProvidersPage from "./pages/more/OAuthProvidersPage";
 import MyClubsPage from "./pages/more/MyClubsPage";
-import UserGuidePage from "./pages/more/UserGuidePage";
-import UserGuideDetailPage from "./pages/more/UserGuideDetailPage";
-import GuideEditorPage from "./pages/more/GuideEditorPage";
 import InquiryPage from "./pages/more/InquiryPage";
 import ProfileEditPage from "./pages/more/ProfileEditPage";
 import NotificationPage from "./pages/notification/NotificationPage";
@@ -278,19 +272,6 @@ function App() {
                   </ProtectedRoute>
                 }
               />
-              <Route
-                path="/clubs/:clubId/guest-recruit/:scheduleId"
-                element={<GuestRecruitPage />}
-              />
-              <Route
-                path="/clubs/:clubId/interclub-recruit/:scheduleId"
-                element={<InterclubRecruitPage />}
-              />
-              {/* 통합 모집 페이지 (클럽/공개 공용) */}
-              <Route
-                path="/schedules/:scheduleId/recruit"
-                element={<ScheduleRecruitPage />}
-              />
               {/* Club Home (로그인/클럽 멤버 전제) */}
               <Route
                 path="/clubs/:clubId"
@@ -355,12 +336,6 @@ function App() {
                   </ProtectedRoute>
                 }
               />
-              <Route path="/more/user-guide" element={<UserGuidePage />} />
-              <Route path="/more/user-guide/:category" element={<UserGuideDetailPage />} />
-              {/* 가이드 에디터: 개발 환경에서만 접근 가능 */}
-              {import.meta.env.DEV && (
-                <Route path="/more/guide-editor" element={<GuideEditorPage />} />
-              )}
               {/* 메시지 (DM) */}
               <Route
                 path="/messages"

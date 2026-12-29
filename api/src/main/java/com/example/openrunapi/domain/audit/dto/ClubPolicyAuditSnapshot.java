@@ -15,7 +15,6 @@ public class ClubPolicyAuditSnapshot {
 
     // 기본 정책 필드
     private Boolean autoJoinEnabled;
-    private Boolean interclubRecruitmentOpen;
     private Boolean memberRecruitmentOpen;
     private String memberRecruitmentNote;
 
@@ -32,7 +31,6 @@ public class ClubPolicyAuditSnapshot {
                 .id(policy.getId())
                 .clubId(policy.getClubId())
                 .autoJoinEnabled(policy.getAutoJoinEnabled())
-                .interclubRecruitmentOpen(policy.getInterclubRecruitmentOpen())
                 .memberRecruitmentOpen(policy.getMemberRecruitmentOpen())
                 .memberRecruitmentNote(policy.getMemberRecruitmentNote())
                 .awardAttendanceEnabled(policy.getAwardAttendanceEnabled())

@@ -5,8 +5,6 @@ import { ko } from "date-fns/locale";
 import {
   Link2,
   Pin,
-  Users,
-  Swords,
   Pencil,
 } from "lucide-react";
 import BackButton from "../../../components/common/BackButton";
@@ -41,7 +39,6 @@ import { formatScheduleDateTime } from "../../../utils/dateUtils";
 import UserNameWithBadge from "../../../components/common/UserNameWithBadge";
 import { getOpenRunSession } from "../../../utils/openrunSession";
 import { useToast } from "../../../contexts/ToastContext";
-import { FEATURE_FLAGS } from "../../../config/featureFlags";
 
 const matchTypeLabels: Record<string, string> = {
   MEN_DOUBLES: "남복",
@@ -72,14 +69,6 @@ export default function ScheduleDetailPage() {
     null
   );
   const [clubMembers, setClubMembers] = useState<UserResponse[]>([]);
-
-  // 모집 관련 상태
-  const [guestRecruitNote, setGuestRecruitNote] = useState("");
-  const [interclubRecruitNote, setInterclubRecruitNote] = useState("");
-  const [editingRecruitType, setEditingRecruitType] = useState<
-    "guest" | "interclub" | null
-  >(null);
-  const [tempRecruitNote, setTempRecruitNote] = useState("");
 
   // 자식 모달 상태
   const [showDrawCreateModal, setShowDrawCreateModal] = useState(false);
@@ -126,8 +115,6 @@ export default function ScheduleDetailPage() {
       setSchedule(scheduleData);
       setParticipants(participantsList);
       setMyParticipation(myStatus);
-      setGuestRecruitNote(scheduleData.guestRecruitNote ?? "");
-      setInterclubRecruitNote(scheduleData.interclubRecruitNote ?? "");
 
       const scheduledAt = new Date(scheduleData.scheduledAt);
       setSelectedDate(format(scheduledAt, "yyyy-MM-dd"));
@@ -219,97 +206,6 @@ export default function ScheduleDetailPage() {
     }
   };
 
-  // 게스트 모집 토글
-  const handleToggleGuestRecruit = async () => {
-    if (!schedule || !currentUserId) return;
-    const currentOpen = schedule.guestRecruitOpen === true;
-
-    if (!currentOpen) {
-      setEditingRecruitType("guest");
-      setTempRecruitNote(guestRecruitNote);
-      return;
-    }
-
-    try {
-      setLoading(true);
-      setError("");
-      const updated = await scheduleService.updateGuestRecruit(
-        schedule.id,
-        false,
-        schedule.guestRecruitNote || null
-      );
-      setSchedule(updated);
-      setEditingRecruitType(null);
-    } catch (err) {
-      console.error("게스트 모집 설정 실패:", err);
-      setError("게스트 모집 설정에 실패했습니다.");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  // 교류전 모집 토글
-  const handleToggleInterclubRecruit = async () => {
-    if (!schedule || !currentUserId) return;
-    const currentOpen = schedule.interclubRecruitOpen === true;
-
-    if (!currentOpen) {
-      setEditingRecruitType("interclub");
-      setTempRecruitNote(interclubRecruitNote);
-      return;
-    }
-
-    try {
-      setLoading(true);
-      setError("");
-      const updated = await scheduleService.updateInterclubRecruit(
-        schedule.id,
-        false,
-        schedule.interclubRecruitNote || null
-      );
-      setSchedule(updated);
-      setEditingRecruitType(null);
-    } catch (err) {
-      console.error("교류전 모집 설정 실패:", err);
-      setError("교류전 모집 설정에 실패했습니다.");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  // 모집 메시지 등록
-  const handleSubmitRecruitNote = async () => {
-    if (!schedule || !currentUserId || !editingRecruitType) return;
-    try {
-      setLoading(true);
-      setError("");
-      if (editingRecruitType === "guest") {
-        const updated = await scheduleService.updateGuestRecruit(
-          schedule.id,
-          true,
-          tempRecruitNote || null
-        );
-        setSchedule(updated);
-        setGuestRecruitNote(updated.guestRecruitNote ?? "");
-      } else {
-        const updated = await scheduleService.updateInterclubRecruit(
-          schedule.id,
-          true,
-          tempRecruitNote || null
-        );
-        setSchedule(updated);
-        setInterclubRecruitNote(updated.interclubRecruitNote ?? "");
-      }
-      setEditingRecruitType(null);
-      setTempRecruitNote("");
-    } catch (err) {
-      console.error("모집글 등록 실패:", err);
-      setError("모집글 등록에 실패했습니다.");
-    } finally {
-      setLoading(false);
-    }
-  };
-
   // 참가 신청
   const handleJoin = async () => {
     if (!currentUserId) {
@@ -335,19 +231,9 @@ export default function ScheduleDetailPage() {
         await participantService.requestJoinPublicSchedule(schedule.id);
         showToast("참가 신청이 완료되었습니다. 호스트 승인을 기다려주세요.", "success");
       } else {
-        // 클럽일정: 클럽원은 직접 참가, 비클럽원은 PENDING 플로우
-        try {
-          await participantService.joinSchedule(schedule.id);
-          showToast("참가 신청이 완료되었습니다", "success");
-        } catch (joinErr: unknown) {
-          // 비클럽원(게스트)이 클럽일정에 참가 시도 → 게스트 모집 열려있으면 PENDING 플로우로 전환
-          if (schedule.guestRecruitOpen) {
-            await participantService.requestJoinPublicSchedule(schedule.id);
-            showToast("참가 신청이 완료되었습니다. 호스트 승인을 기다려주세요.", "success");
-          } else {
-            throw joinErr;
-          }
-        }
+        // 클럽일정: 클럽원만 참가
+        await participantService.joinSchedule(schedule.id);
+        showToast("참가 신청이 완료되었습니다", "success");
       }
       await loadScheduleAndParticipants();
     } catch (err: unknown) {
@@ -634,84 +520,7 @@ export default function ScheduleDetailPage() {
             <Pin size={14} className="mr-1" />
             {schedule.pinned ? "고정 해제" : "일정 고정"}
           </Button>
-          {FEATURE_FLAGS.GUEST_RECRUIT_ENABLED && (
-            <Button
-              variant="outline"
-              size="sm"
-              className={cn(
-                "text-xs",
-                schedule.guestRecruitOpen
-                  ? "border-slate-400 bg-slate-50 text-slate-700"
-                  : "text-muted-foreground"
-              )}
-              onClick={handleToggleGuestRecruit}
-              disabled={loading}
-            >
-              <Users size={14} className="mr-1" />
-              {schedule.guestRecruitOpen ? "게스트 모집 중단" : "게스트 모집"}
-            </Button>
-          )}
-          {FEATURE_FLAGS.INTERCLUB_ENABLED && (
-            <Button
-              variant="outline"
-              size="sm"
-              className={cn(
-                "text-xs",
-                schedule.interclubRecruitOpen
-                  ? "border-slate-400 bg-slate-50 text-slate-700"
-                  : "text-muted-foreground"
-              )}
-              onClick={handleToggleInterclubRecruit}
-              disabled={loading}
-            >
-              <Swords size={14} className="mr-1" />
-              {schedule.interclubRecruitOpen ? "교류전 모집 중단" : "교류전 모집"}
-            </Button>
-          )}
         </div>
-      )}
-
-      {/* 모집 메시지 입력 */}
-      {editingRecruitType && (
-        <Card className="mb-3 gap-0 py-0">
-          <CardContent className="p-3">
-            <label className="mb-1 block text-sm font-medium">
-              {editingRecruitType === "guest" ? "게스트" : "교류전"} 모집 메시지
-            </label>
-            <textarea
-              className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              placeholder={
-                editingRecruitType === "guest"
-                  ? "예시) NTRP 3.5 이상, 구력 2년 이상 환영\n주차 가능, 라켓 대여 불가"
-                  : "예시) 4vs4 교류전 예정 (오후 2시~6시)\n평균 구력 3년, 복식 중심"
-              }
-              value={tempRecruitNote}
-              onChange={(e) => setTempRecruitNote(e.target.value)}
-              disabled={loading}
-              rows={3}
-            />
-            <div className="mt-2 flex justify-end gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  setEditingRecruitType(null);
-                  setTempRecruitNote("");
-                }}
-                disabled={loading}
-              >
-                취소
-              </Button>
-              <Button
-                size="sm"
-                onClick={handleSubmitRecruitNote}
-                disabled={loading}
-              >
-                등록
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
       )}
 
       {/* 일정 정보 카드 */}

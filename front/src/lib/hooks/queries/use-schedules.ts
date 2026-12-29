@@ -9,9 +9,6 @@ import {
   updateSchedule,
   deleteSchedule,
   updateSchedulePinned,
-  updateGuestRecruit,
-  updateInterclubRecruit,
-  getPublicRecruitSchedules,
   getMySchedules,
 } from "@/lib/api/schedule-service";
 import type { CreateScheduleRequest } from "@/lib/types/schedule";
@@ -87,20 +84,6 @@ export function useSchedulesByCursor(
   });
 }
 
-export function usePublicRecruitSchedules(params: {
-  type?: "GUEST" | "INTERCLUB";
-  matchType?: string;
-  fromDate?: string;
-  toDate?: string;
-  limit?: number;
-}) {
-  return useQuery({
-    queryKey: scheduleKeys.recruit(params),
-    queryFn: () => getPublicRecruitSchedules(params),
-    select: ensureArray,
-  });
-}
-
 export function useMySchedules(upcoming?: boolean) {
   return useQuery({
     queryKey: scheduleKeys.my(upcoming),
@@ -155,48 +138,6 @@ export function useUpdateSchedulePinned() {
       scheduleId: number;
       pinned: boolean;
     }) => updateSchedulePinned(scheduleId, pinned),
-    onSuccess: (_, { scheduleId }) => {
-      queryClient.invalidateQueries({
-        queryKey: scheduleKeys.detail(scheduleId),
-      });
-      queryClient.invalidateQueries({ queryKey: scheduleKeys.lists() });
-    },
-  });
-}
-
-export function useUpdateGuestRecruit() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: ({
-      scheduleId,
-      open,
-      note,
-    }: {
-      scheduleId: number;
-      open: boolean;
-      note?: string | null;
-    }) => updateGuestRecruit(scheduleId, open, note),
-    onSuccess: (_, { scheduleId }) => {
-      queryClient.invalidateQueries({
-        queryKey: scheduleKeys.detail(scheduleId),
-      });
-      queryClient.invalidateQueries({ queryKey: scheduleKeys.lists() });
-    },
-  });
-}
-
-export function useUpdateInterclubRecruit() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: ({
-      scheduleId,
-      open,
-      note,
-    }: {
-      scheduleId: number;
-      open: boolean;
-      note?: string | null;
-    }) => updateInterclubRecruit(scheduleId, open, note),
     onSuccess: (_, { scheduleId }) => {
       queryClient.invalidateQueries({
         queryKey: scheduleKeys.detail(scheduleId),

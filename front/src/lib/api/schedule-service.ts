@@ -4,7 +4,6 @@ import type {
   Schedule,
   CreateScheduleRequest,
   ScheduleCursorResponse,
-  PublicRecruitSchedule,
   MyScheduleResponse,
 } from "@/lib/types/schedule";
 
@@ -132,32 +131,6 @@ export const updateSchedulePinned = async (
   return response.data;
 };
 
-export const updateGuestRecruit = async (
-  scheduleId: number,
-  open: boolean,
-  note?: string | null
-): Promise<Schedule> => {
-  const response = await axiosInstance.patch<Schedule>(
-    `/schedules/${scheduleId}/guest-recruit`,
-    { open, note },
-    { params: { userId: getUserId() } }
-  );
-  return response.data;
-};
-
-export const updateInterclubRecruit = async (
-  scheduleId: number,
-  open: boolean,
-  note?: string | null
-): Promise<Schedule> => {
-  const response = await axiosInstance.patch<Schedule>(
-    `/schedules/${scheduleId}/interclub-recruit`,
-    { open, note },
-    { params: { userId: getUserId() } }
-  );
-  return response.data;
-};
-
 /** 내 일정 조회 */
 export const getMySchedules = async (
   upcoming?: boolean
@@ -165,21 +138,6 @@ export const getMySchedules = async (
   const response = await axiosInstance.get<MyScheduleResponse[]>(
     "/users/me/schedules",
     { params: upcoming !== undefined ? { upcoming } : undefined }
-  );
-  return response.data;
-};
-
-/** 공개 모집 일정 조회 (인증 불필요) */
-export const getPublicRecruitSchedules = async (params: {
-  type?: "GUEST" | "INTERCLUB";
-  matchType?: string;
-  fromDate?: string;
-  toDate?: string;
-  limit?: number;
-}): Promise<PublicRecruitSchedule[]> => {
-  const response = await axiosInstance.get<PublicRecruitSchedule[]>(
-    "/schedules/recruit",
-    { params }
   );
   return response.data;
 };

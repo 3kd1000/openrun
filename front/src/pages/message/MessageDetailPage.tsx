@@ -71,18 +71,6 @@ const MessageDetailPage: React.FC = () => {
     return msg.senderId === pid ? msg.senderName : msg.receiverName;
   }, [messages, pid]);
 
-  // location.state 우선, 없으면 messages 배열에서 추출
-  const referenceInfo = useMemo(() => {
-    if (state?.referenceType && state.referenceId) {
-      return { type: state.referenceType, id: state.referenceId };
-    }
-    const refMsg = messages.find(m => m.referenceType && m.referenceId);
-    if (refMsg?.referenceType && refMsg.referenceId) {
-      return { type: refMsg.referenceType, id: refMsg.referenceId };
-    }
-    return null;
-  }, [state, messages]);
-
   const load = async () => {
     if (!Number.isFinite(pid)) return;
     try {
@@ -201,29 +189,6 @@ const MessageDetailPage: React.FC = () => {
         </span>
       </div>
 
-      {/* 참조 정보 배너 - 클릭 시 일정 모집 페이지로 이동 */}
-      {(referenceInfo?.type === "PUBLIC_SCHEDULE" || referenceInfo?.type === "CLUB_SCHEDULE") && (
-        <button
-          type="button"
-          className={`mx-0 mb-2 px-3 py-2 rounded-lg text-xs shrink-0 w-full text-left flex items-center justify-between cursor-pointer transition-colors ${
-            referenceInfo.type === "PUBLIC_SCHEDULE"
-              ? "bg-primary/5 border border-primary/20 text-primary hover:bg-primary/10"
-              : "bg-slate-50 border border-slate-200 text-slate-700 hover:bg-slate-100"
-          }`}
-          onClick={() => navigate(`/schedules/${referenceInfo.id}/recruit`, {
-            state: { returnUrl: `/messages/${partnerId}` },
-          })}
-        >
-          <span>
-            {referenceInfo.type === "PUBLIC_SCHEDULE"
-              ? `공개일정 #${referenceInfo.id} 관련 대화`
-              : `클럽일정 #${referenceInfo.id} 관련 대화`}
-          </span>
-          <span className={referenceInfo.type === "PUBLIC_SCHEDULE" ? "text-primary/60" : "text-slate-400"}>
-            일정 보기 →
-          </span>
-        </button>
-      )}
 
       {/* 메시지 목록 */}
       <div className="flex-1 overflow-y-auto px-1 py-2">

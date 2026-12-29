@@ -186,7 +186,6 @@ public class ClubService {
 
         policy.updateGeneralPolicy(
                 request.getAutoJoinEnabled(),
-                request.getInterclubRecruitmentOpen(),
                 request.getMemberRecruitmentOpen(),
                 request.getMemberRecruitmentNote()
         );

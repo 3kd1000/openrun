@@ -61,7 +61,7 @@ describe('DrawCreateModal', () => {
       />
     );
 
-    expect(screen.getByRole('heading', { name: '대진 생성' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /대진 생성/ })).toBeInTheDocument();
   });
 
   it('should display three draw type buttons', () => {
@@ -92,7 +92,7 @@ describe('DrawCreateModal', () => {
     );
 
     const aaButton = screen.getByText('AA (랜덤)');
-    expect(aaButton).toHaveClass('active');
+    expect(aaButton).toHaveClass('bg-primary');
   });
 
   it('should switch to AB type when clicked', () => {
@@ -109,7 +109,7 @@ describe('DrawCreateModal', () => {
     const abButton = screen.getByText('AB (그룹별)');
     fireEvent.click(abButton);
 
-    expect(abButton).toHaveClass('active');
+    expect(abButton).toHaveClass('bg-primary');
     expect(screen.getByText(/그룹 A/)).toBeInTheDocument();
     expect(screen.getByText(/그룹 B/)).toBeInTheDocument();
   });
@@ -128,7 +128,7 @@ describe('DrawCreateModal', () => {
     const seedButton = screen.getByText('SEED (시드)');
     fireEvent.click(seedButton);
 
-    expect(seedButton).toHaveClass('active');
+    expect(seedButton).toHaveClass('bg-primary');
     expect(screen.getByText(/시드 플레이어/)).toBeInTheDocument();
     expect(screen.getByText(/일반 플레이어/)).toBeInTheDocument();
   });

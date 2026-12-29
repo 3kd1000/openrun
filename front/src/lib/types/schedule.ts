@@ -15,10 +15,6 @@ export interface Schedule {
   durationMinutes?: number;
   numberOfCourts?: number | null;
   pinned?: boolean;
-  guestRecruitOpen?: boolean;
-  guestRecruitNote?: string | null;
-  interclubRecruitOpen?: boolean;
-  interclubRecruitNote?: string | null;
   maxCapacity: number;
   currentParticipants: number;
   cost?: number;
@@ -86,20 +82,4 @@ export interface ScheduleCursorResponse {
   hasMore: boolean;
   nextCursor: string | null;
   size: number;
-}
-
-export interface PublicRecruitSchedule {
-  scheduleId: number;
-  clubId: number | null;
-  clubName: string;
-  clubRegion: string;
-  recruitType: "GUEST" | "INTERCLUB";
-  matchType: string;
-  scheduledAt: string;
-  durationMinutes: number;
-  courtName: string;
-  currentParticipants: number;
-  maxCapacity: number;
-  cost: number;
-  note: string | null;
 }

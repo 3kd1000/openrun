@@ -24,17 +24,12 @@ import {
 import { useToast } from "../../../contexts/ToastContext";
 import {
   getClubSettings,
-  migrateLegacyClubSettingsIfNeeded,
   setClubSettings,
 } from "../../../utils/openrunClubSettings";
 import UpcomingSchedulesWidget from "./components/widgets/UpcomingSchedulesWidget";
 import TopPlayersWidget from "./components/widgets/TopPlayersWidget";
 import ExternalRequestsWidget from "./components/widgets/ExternalRequestsWidget";
-import MyUpcomingSchedulesWidget from "./components/widgets/MyUpcomingSchedulesWidget";
 import MyRecentMatchesWidget from "./components/widgets/MyRecentMatchesWidget";
-import WidgetSettingsModal, {
-  getDefaultSelectedWidgets,
-} from "./components/widgets/WidgetSettingsModal";
 import { cn } from "@/lib/utils";
 import { clubService } from "../../../services/clubService";
 import { syncClubList } from "../../../services/api/userApi";
@@ -43,10 +38,14 @@ import MemberInviteGuide from "../../../components/openrun/member-invite-guide";
 // 신규 위젯 ID 타입 (board 제거, 신규 위젯 추가)
 type ClubWidgetId =
   | "upcomingSchedules"
-  | "mySchedules"
   | "topPlayers"
   | "myRecentMatches"
   | "externalRequests";
+
+// 클럽 홈 상단 바로가기. 라벨이 11px이라 안 보인다는 지적이 있어 text-sm(15px)으로
+// 올리고 터치 영역도 함께 키웠다.
+const quickAction =
+  "flex-1 flex flex-col items-center justify-center gap-1.5 py-2.5 min-h-16 bg-transparent border-none rounded-xl text-muted-foreground cursor-pointer transition-colors hover:bg-muted hover:text-primary active:scale-95 [&_svg]:w-6 [&_svg]:h-6";
 
 const ClubMainPage: React.FC = () => {
   const { showToast } = useToast();
@@ -99,84 +98,18 @@ const ClubMainPage: React.FC = () => {
     // 유효하지 않은 clubId는 loadClubData에서 처리
   }, [clubIdParam, clubListLoaded]);
 
-  // legacy key들 마이그레이션 (한 번만)
-  useEffect(() => {
-    if (!clubId) return;
-    migrateLegacyClubSettingsIfNeeded({
-      clubId: String(clubId),
-      knownWidgetIds: [
-        "upcomingSchedules",
-        "mySchedules",
-        "topPlayers",
-        "myRecentMatches",
-        "externalRequests",
-      ],
-      defaultWidgetOrder: [
-        "upcomingSchedules",
-        "mySchedules",
-        "topPlayers",
-        "myRecentMatches",
-        "externalRequests",
-      ],
-    });
-  }, [clubId]);
-
-  const DEFAULT_WIDGET_ORDER: ClubWidgetId[] = [
-    "upcomingSchedules",
-    "mySchedules",
-    "topPlayers",
-    "myRecentMatches",
+  // 클럽 홈에 고정으로 올리는 위젯 순서.
+  //
+  // 예전에는 "위젯편집 / 순서편집(드래그) / 최대 3개"를 사용자가 직접 고르게 했다.
+  // 클럽 33개 중 30개가 멤버 1명인 상황에서 이건 쓸 데 없는 선택지였고,
+  // 들어오자마자 편집 버튼 두 개부터 보이는 화면이 됐다. 고정 배치로 바꾼다.
+  // mySchedules(개인 일정)는 일정 탭과 겹쳐서 뺐다.
+  const WIDGET_ORDER: ClubWidgetId[] = [
     "externalRequests",
-  ];
-
-  const VALID_WIDGET_IDS: ClubWidgetId[] = [
     "upcomingSchedules",
-    "mySchedules",
-    "topPlayers",
     "myRecentMatches",
-    "externalRequests",
+    "topPlayers",
   ];
-
-  const [isWidgetEditMode, setIsWidgetEditMode] = useState(false);
-  const [showWidgetSettingsModal, setShowWidgetSettingsModal] = useState(false);
-
-  // 선택된 위젯 목록 (localStorage에서 복원, 역할에 따라 기본값 다름)
-  const [selectedWidgets, setSelectedWidgets] = useState<string[]>(() => {
-    try {
-      const session = getOpenRunSession();
-      const resolvedClubId = clubIdParam ?? session.currentClubId;
-      const isAdmin = canManageClub(normalizeClubRole(session.currentClubRole));
-      const defaultWidgets = getDefaultSelectedWidgets(isAdmin);
-      if (!resolvedClubId) return defaultWidgets;
-      const settings = getClubSettings(String(resolvedClubId));
-      const saved = settings.widgets?.selected;
-      if (!saved || saved.length === 0) return defaultWidgets;
-      return saved.filter((v) => VALID_WIDGET_IDS.includes(v as ClubWidgetId));
-    } catch {
-      return getDefaultSelectedWidgets(false);
-    }
-  });
-
-  const [widgetOrder, setWidgetOrder] = useState<ClubWidgetId[]>(() => {
-    try {
-      const session = getOpenRunSession();
-      const resolvedClubId = clubIdParam ?? session.currentClubId;
-      if (!resolvedClubId) return DEFAULT_WIDGET_ORDER;
-      const settings = getClubSettings(String(resolvedClubId));
-      const saved = settings.widgets?.order;
-      if (!saved) return DEFAULT_WIDGET_ORDER;
-      const filtered = saved.filter((v): v is ClubWidgetId =>
-        VALID_WIDGET_IDS.includes(v as ClubWidgetId)
-      );
-      // 누락된 위젯은 뒤에 붙이기
-      const missing = DEFAULT_WIDGET_ORDER.filter(
-        (id) => !filtered.includes(id)
-      );
-      return [...filtered, ...missing];
-    } catch {
-      return DEFAULT_WIDGET_ORDER;
-    }
-  });
 
   // 위젯 접힘 상태
   const [widgetExpandedMap, setWidgetExpandedMap] = useState<
@@ -193,69 +126,18 @@ const ClubMainPage: React.FC = () => {
     }
   });
 
-  // clubId 변경 시 localStorage 기반으로 다시 로드
+  // clubId 변경 시 접힘 상태만 복원한다 (선택/순서는 더 이상 저장하지 않는다)
   useEffect(() => {
-    const defaultWidgets = getDefaultSelectedWidgets(canManage);
-    try {
-      if (!clubId) {
-        setWidgetOrder(DEFAULT_WIDGET_ORDER);
-        setWidgetExpandedMap({});
-        setSelectedWidgets(defaultWidgets);
-        return;
-      }
-      const settings = getClubSettings(String(clubId));
-
-      // 선택된 위젯 복원
-      const savedSelected = settings.widgets?.selected;
-      if (savedSelected && savedSelected.length > 0) {
-        setSelectedWidgets(
-          savedSelected.filter((v) => VALID_WIDGET_IDS.includes(v as ClubWidgetId))
-        );
-      } else {
-        setSelectedWidgets(defaultWidgets);
-      }
-
-      // 순서 복원
-      const savedOrder = settings.widgets?.order;
-      setWidgetExpandedMap(settings.widgets?.expanded ?? {});
-      if (!savedOrder) {
-        setWidgetOrder(DEFAULT_WIDGET_ORDER);
-        return;
-      }
-      const filtered = savedOrder.filter((v): v is ClubWidgetId =>
-        VALID_WIDGET_IDS.includes(v as ClubWidgetId)
-      );
-      const missing = DEFAULT_WIDGET_ORDER.filter(
-        (id) => !filtered.includes(id)
-      );
-      setWidgetOrder([...filtered, ...missing]);
-    } catch {
-      setWidgetOrder(DEFAULT_WIDGET_ORDER);
-      setSelectedWidgets(defaultWidgets);
+    if (!clubId) {
+      setWidgetExpandedMap({});
+      return;
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [clubId, canManage]);
-
-  // 순서 저장
-  useEffect(() => {
-    if (!clubId) return;
-    setClubSettings(String(clubId), {
-      widgets: { order: widgetOrder as unknown as string[] },
-    });
-  }, [clubId, widgetOrder]);
-
-  // 선택된 위젯 저장
-  useEffect(() => {
-    if (!clubId) return;
-    setClubSettings(String(clubId), {
-      widgets: { selected: selectedWidgets },
-    });
-  }, [clubId, selectedWidgets]);
-
-  // 위젯 설정 저장 핸들러
-  const handleSaveWidgetSettings = (newSelected: string[]) => {
-    setSelectedWidgets(newSelected);
-  };
+    try {
+      setWidgetExpandedMap(getClubSettings(String(clubId)).widgets?.expanded ?? {});
+    } catch {
+      setWidgetExpandedMap({});
+    }
+  }, [clubId]);
 
   const getWidgetExpanded = useCallback(
     (widgetId: ClubWidgetId, fallback: boolean) => {
@@ -276,79 +158,6 @@ const ClubMainPage: React.FC = () => {
     },
     [clubId]
   );
-
-  // ---- Drag reorder (pointer-based, mobile-friendly) ----
-  const widgetRefMap = React.useRef(
-    new Map<ClubWidgetId, HTMLDivElement | null>()
-  );
-  const [draggingWidgetId, setDraggingWidgetId] = useState<ClubWidgetId | null>(
-    null
-  );
-
-  const moveWidget = useCallback(
-    (dragId: ClubWidgetId, overId: ClubWidgetId) => {
-      setWidgetOrder((prev) => {
-        const from = prev.indexOf(dragId);
-        const to = prev.indexOf(overId);
-        if (from === -1 || to === -1 || from === to) return prev;
-        const next = [...prev];
-        next.splice(from, 1);
-        next.splice(to, 0, dragId);
-        return next;
-      });
-    },
-    []
-  );
-
-  const handleDragStart = useCallback(
-    (widgetId: ClubWidgetId, e: React.PointerEvent<HTMLButtonElement>) => {
-      if (!isWidgetEditMode) return;
-      e.preventDefault();
-      e.stopPropagation();
-      e.currentTarget.setPointerCapture(e.pointerId);
-      setDraggingWidgetId(widgetId);
-      document.body.style.userSelect = "none";
-    },
-    [isWidgetEditMode]
-  );
-
-  const endDrag = useCallback(() => {
-    setDraggingWidgetId(null);
-    document.body.style.userSelect = "";
-  }, []);
-
-  useEffect(() => {
-    if (!draggingWidgetId) return;
-
-    const onMove = (e: PointerEvent) => {
-      e.preventDefault();
-      const y = e.clientY;
-      const currentOrder = [...widgetOrder];
-      for (const id of currentOrder) {
-        const el = widgetRefMap.current.get(id);
-        if (!el) continue;
-        const rect = el.getBoundingClientRect();
-        if (y >= rect.top && y <= rect.bottom) {
-          if (id !== draggingWidgetId) {
-            moveWidget(draggingWidgetId, id);
-          }
-          break;
-        }
-      }
-    };
-
-    const onUp = () => endDrag();
-    const onCancel = () => endDrag();
-
-    window.addEventListener("pointermove", onMove, { passive: false });
-    window.addEventListener("pointerup", onUp);
-    window.addEventListener("pointercancel", onCancel);
-    return () => {
-      window.removeEventListener("pointermove", onMove);
-      window.removeEventListener("pointerup", onUp);
-      window.removeEventListener("pointercancel", onCancel);
-    };
-  }, [draggingWidgetId, endDrag, moveWidget, widgetOrder]);
 
   const loadClubData = useCallback(async () => {
     // Firebase 인증이 준비될 때까지 대기 (타이밍 이슈 방지)
@@ -531,14 +340,6 @@ const ClubMainPage: React.FC = () => {
             onExpandedChange={(v) => setWidgetExpanded("upcomingSchedules", v)}
           />
         );
-      case "mySchedules":
-        return (
-          <MyUpcomingSchedulesWidget
-            maxItems={3}
-            expanded={getWidgetExpanded("mySchedules", true)}
-            onExpandedChange={(v) => setWidgetExpanded("mySchedules", v)}
-          />
-        );
       case "topPlayers":
         return (
           <TopPlayersWidget
@@ -607,12 +408,12 @@ const ClubMainPage: React.FC = () => {
       {/* 클럽 헤더 액션 버튼 - 한 줄 배치 */}
       <div className="flex items-stretch justify-around p-1.5 bg-white rounded-xl mb-4 border border-border">
         <button
-          className="relative flex-1 flex flex-col items-center justify-center gap-1 py-2 bg-transparent border-none rounded-lg text-muted-foreground cursor-pointer transition-colors hover:bg-muted hover:text-primary [&_svg]:w-5 [&_svg]:h-5"
+          className={cn("relative", quickAction)}
           onClick={handleViewRules}
           title="공지/회칙"
         >
           <MegaphoneIcon size={20} />
-          <span className="text-[11px] leading-none whitespace-nowrap">공지/회칙</span>
+          <span className="text-sm font-semibold leading-none whitespace-nowrap">공지/회칙</span>
           {contentUnreadCount > 0 && (
             <span
               className="absolute top-1 right-1 w-2 h-2 rounded-full bg-red-500"
@@ -621,42 +422,40 @@ const ClubMainPage: React.FC = () => {
           )}
         </button>
         <button
-          className="flex-1 flex flex-col items-center justify-center gap-1 py-2 bg-transparent border-none rounded-lg text-muted-foreground cursor-pointer transition-colors hover:bg-muted hover:text-primary [&_svg]:w-5 [&_svg]:h-5"
+          className={quickAction}
           onClick={() => navigate(`/clubs/${clubId}/recruiting`, { state: { fromClubMain: true } })}
           title="클럽 초대 페이지"
         >
           <MailOpen size={20} />
-          <span className="text-[11px] leading-none whitespace-nowrap">클럽초대</span>
+          <span className="text-sm font-semibold leading-none whitespace-nowrap">클럽초대</span>
         </button>
+        {/* 가입관리는 운영진 전용. 예전에는 모두에게 보여주고 누르면 토스트만
+            띄웠는데, 멤버 90명 중 88명에게는 죽은 버튼이었다. */}
+        {canManage && (
+          <button
+            className={quickAction}
+            onClick={() => navigate(`/clubs/${clubId}/manage/external-requests`)}
+            title="가입 관리"
+          >
+            <UserPlusIcon size={20} />
+            <span className="text-sm font-semibold leading-none whitespace-nowrap">가입관리</span>
+          </button>
+        )}
         <button
-          className="flex-1 flex flex-col items-center justify-center gap-1 py-2 bg-transparent border-none rounded-lg text-muted-foreground cursor-pointer transition-colors hover:bg-muted hover:text-primary [&_svg]:w-5 [&_svg]:h-5"
-          onClick={() => {
-            if (!canManage) {
-              showToast("운영진 이상만 이용 가능합니다", "warning");
-              return;
-            }
-            navigate(`/clubs/${clubId}/manage/external-requests`);
-          }}
-          title="가입 관리"
-        >
-          <UserPlusIcon size={20} />
-          <span className="text-[11px] leading-none whitespace-nowrap">가입관리</span>
-        </button>
-        <button
-          className="flex-1 flex flex-col items-center justify-center gap-1 py-2 bg-transparent border-none rounded-lg text-muted-foreground cursor-pointer transition-colors hover:bg-muted hover:text-primary [&_svg]:w-5 [&_svg]:h-5"
+          className={quickAction}
           onClick={handleViewMembers}
           title="클럽원"
         >
           <UsersIcon size={20} />
-          <span className="text-[11px] leading-none whitespace-nowrap">클럽원</span>
+          <span className="text-sm font-semibold leading-none whitespace-nowrap">클럽원</span>
         </button>
         <button
-          className="flex-1 flex flex-col items-center justify-center gap-1 py-2 bg-transparent border-none rounded-lg text-muted-foreground cursor-pointer transition-colors hover:bg-muted hover:text-primary [&_svg]:w-5 [&_svg]:h-5"
+          className={quickAction}
           onClick={handleManageClub}
           title="클럽 관리"
         >
           <SettingsIcon size={20} />
-          <span className="text-[11px] leading-none whitespace-nowrap">클럽관리</span>
+          <span className="text-sm font-semibold leading-none whitespace-nowrap">클럽관리</span>
         </button>
       </div>
 
@@ -671,69 +470,16 @@ const ClubMainPage: React.FC = () => {
         />
       )}
 
-      {/* 위젯 영역 */}
+      {/* 위젯 영역 (고정 배치) */}
       <div className="flex flex-col gap-4 mb-4">
-        <div className="flex items-center justify-end gap-2 px-0.5">
-          <button
-            className="px-3 py-1 rounded-md border border-border bg-white text-muted-foreground text-xs cursor-pointer transition-all hover:border-primary hover:text-primary hover:bg-primary/5"
-            onClick={() => setShowWidgetSettingsModal(true)}
-            type="button"
-          >
-            위젯편집
-          </button>
-          <button
-            className={cn(
-              "px-3 py-1 rounded-md border border-border bg-white text-muted-foreground text-xs cursor-pointer transition-all hover:border-primary hover:text-primary",
-              isWidgetEditMode && "border-primary text-primary bg-primary/5"
-            )}
-            onClick={() => setIsWidgetEditMode((prev) => !prev)}
-            type="button"
-          >
-            {isWidgetEditMode ? "완료" : "순서편집"}
-          </button>
-        </div>
-
         {clubId &&
-          widgetOrder
-            .filter((widgetId) => selectedWidgets.includes(widgetId))
-            .map((widgetId) => {
-              const widgetContent = renderWidget(widgetId);
-              if (!widgetContent) return null;
-
-              return (
-                <div
-                  key={widgetId}
-                  className={cn("relative", draggingWidgetId === widgetId && "opacity-85")}
-                  ref={(el) => {
-                    widgetRefMap.current.set(widgetId, el);
-                  }}
-                >
-                  {isWidgetEditMode && (
-                    <button
-                      className="absolute top-2 right-2 z-10 w-10 h-10 rounded-xl border border-border bg-white/90 text-muted-foreground text-lg flex items-center justify-center cursor-grab touch-none active:cursor-grabbing active:scale-[0.98]"
-                      type="button"
-                      aria-label="위젯 순서 변경"
-                      onPointerDown={(e) => handleDragStart(widgetId, e)}
-                    >
-                      ⋮⋮
-                    </button>
-                  )}
-                  {widgetContent}
-                </div>
-              );
-            })}
+          WIDGET_ORDER.map((widgetId) => {
+            const widgetContent = renderWidget(widgetId);
+            if (!widgetContent) return null;
+            return <div key={widgetId}>{widgetContent}</div>;
+          })}
       </div>
 
-      {/* 위젯 설정 모달 */}
-      {showWidgetSettingsModal && (
-        <WidgetSettingsModal
-          selectedWidgets={selectedWidgets}
-          onSave={handleSaveWidgetSettings}
-          onClose={() => setShowWidgetSettingsModal(false)}
-          maxWidgets={3}
-          isAdmin={canManage}
-        />
-      )}
     </div>
   );
 };

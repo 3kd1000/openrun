@@ -20,7 +20,7 @@ import java.util.stream.Collectors;
 
 /**
  * 일정 유지보수 배치 서비스
- * - 과거 일정의 pinned/guestRecruitOpen/interclubRecruitOpen 자동 OFF
+ * - 과거 일정의 pinned 자동 OFF
  */
 @Slf4j
 @Service
@@ -36,9 +36,9 @@ public class ScheduleMaintenanceService {
 
     /**
      * 매일 KST 새벽 3시 (= UTC 18시) 실행
-     * 과거 일정의 고정/게스트모집/교류전모집 플래그를 자동으로 OFF
+     * 과거 일정의 고정 플래그를 자동으로 OFF
      *
-     * @return [처리 일정 수, 고정 해제 수, 게스트 종료 수, 교류전 종료 수]
+     * @return [처리 일정 수, 고정 해제 수]
      */
     @Transactional
     public int[] disableExpiredScheduleFeatures() {
@@ -51,14 +51,12 @@ public class ScheduleMaintenanceService {
 
         if (expiredSchedules.isEmpty()) {
             log.info("[배치 완료] 처리할 과거 일정 없음");
-            return new int[]{0, 0, 0, 0};
+            return new int[]{0, 0};
         }
 
         log.info("[배치 진행] 처리 대상 일정 수: {}", expiredSchedules.size());
 
         int pinnedCount = 0;
-        int guestCount = 0;
-        int interclubCount = 0;
 
         for (Schedule schedule : expiredSchedules) {
             if (Boolean.TRUE.equals(schedule.getPinned())) {
@@ -66,22 +64,11 @@ public class ScheduleMaintenanceService {
                 pinnedCount++;
                 log.debug("일정 ID {} - 고정 해제", schedule.getId());
             }
-            if (Boolean.TRUE.equals(schedule.getGuestRecruitOpen())) {
-                schedule.updateGuestRecruit(false, null);
-                guestCount++;
-                log.debug("일정 ID {} - 게스트 모집 종료", schedule.getId());
-            }
-            if (Boolean.TRUE.equals(schedule.getInterclubRecruitOpen())) {
-                schedule.updateInterclubRecruit(false, null);
-                interclubCount++;
-                log.debug("일정 ID {} - 교류전 모집 종료", schedule.getId());
-            }
         }
         scheduleRepository.saveAll(expiredSchedules);
-        log.info("[배치 완료] 처리 완료 - 고정 해제: {}건, 게스트 종료: {}건, 교류전 종료: {}건",
-                 pinnedCount, guestCount, interclubCount);
+        log.info("[배치 완료] 처리 완료 - 고정 해제: {}건", pinnedCount);
 
-        return new int[]{expiredSchedules.size(), pinnedCount, guestCount, interclubCount};
+        return new int[]{expiredSchedules.size(), pinnedCount};
     }
 
     /**
@@ -155,8 +142,8 @@ public class ScheduleMaintenanceService {
 
             // 성공 기록
             String summary = String.format(
-                    "{\"expiredSchedules\":%d,\"pinnedOff\":%d,\"guestOff\":%d,\"interclubOff\":%d,\"clubsUpdated\":%d}",
-                    scheduleStats[0], scheduleStats[1], scheduleStats[2], scheduleStats[3], clubCount
+                    "{\"expiredSchedules\":%d,\"pinnedOff\":%d,\"clubsUpdated\":%d}",
+                    scheduleStats[0], scheduleStats[1], clubCount
             );
             batchJobHistoryService.markSuccess(history.getId(), summary);
 

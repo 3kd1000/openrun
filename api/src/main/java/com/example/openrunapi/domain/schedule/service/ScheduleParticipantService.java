@@ -731,9 +731,9 @@ public class ScheduleParticipantService {
     // === 공개/클럽 일정 참가 신청/승인/거절 ===
 
     /**
-     * 공개 또는 클럽 일정 게스트 참가 신청 (PENDING 상태로 등록)
+     * 공개 일정 참가 신청 (PENDING 상태로 등록)
      * - 공개 일정: 누구나 신청 가능
-     * - 클럽 일정: guestRecruitOpen=true인 경우에만 신청 가능, asGuest=true로 기록
+     * - 클럽 일정: 불가 (클럽원만 참가)
      */
     @Transactional
     public ParticipantResponse requestJoinPublicSchedule(Long scheduleId, Long userId) {
@@ -741,10 +741,7 @@ public class ScheduleParticipantService {
                 .orElseThrow(() -> new EntityNotFoundException("일정을 찾을 수 없습니다: " + scheduleId));
 
         if (schedule.isClubSchedule()) {
-            // 클럽 일정은 게스트 모집이 열려있어야 함
-            if (!Boolean.TRUE.equals(schedule.getGuestRecruitOpen())) {
-                throw new IllegalStateException("게스트 모집이 열려있지 않습니다.");
-            }
+            throw new IllegalStateException("클럽 일정은 클럽원만 참가할 수 있습니다.");
         }
 
         // 이미 활성 참가 내역이 있는지 확인

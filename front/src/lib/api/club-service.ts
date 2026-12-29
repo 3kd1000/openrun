@@ -131,50 +131,6 @@ export const rejectExternalRequest = async (
   return response.data;
 };
 
-// ============ Guest Recruit ============
-
-export const applyGuestRecruit = async (
-  clubId: number,
-  scheduleId: number
-): Promise<ExternalRequestResponse> => {
-  const response = await axiosInstance.post<ExternalRequestResponse>(
-    `/clubs/${clubId}/guest-recruit/${scheduleId}/apply`
-  );
-  return response.data;
-};
-
-export const cancelGuestRecruit = async (
-  clubId: number,
-  scheduleId: number
-): Promise<ExternalRequestResponse> => {
-  const response = await axiosInstance.delete<ExternalRequestResponse>(
-    `/clubs/${clubId}/guest-recruit/${scheduleId}/apply`
-  );
-  return response.data;
-};
-
-// ============ Interclub Recruit ============
-
-export const applyInterclubRecruit = async (
-  clubId: number,
-  scheduleId: number
-): Promise<ExternalRequestResponse> => {
-  const response = await axiosInstance.post<ExternalRequestResponse>(
-    `/clubs/${clubId}/interclub-recruit/${scheduleId}/apply`
-  );
-  return response.data;
-};
-
-export const cancelInterclubRecruit = async (
-  clubId: number,
-  scheduleId: number
-): Promise<ExternalRequestResponse> => {
-  const response = await axiosInstance.delete<ExternalRequestResponse>(
-    `/clubs/${clubId}/interclub-recruit/${scheduleId}/apply`
-  );
-  return response.data;
-};
-
 // ============ Club Join ============
 
 export const getMyJoinRequest = async (

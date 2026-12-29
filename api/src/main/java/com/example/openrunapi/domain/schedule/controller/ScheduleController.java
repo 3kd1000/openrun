@@ -12,9 +12,6 @@ import com.example.openrunapi.domain.schedule.model.dto.CreateScheduleRequest;
 import com.example.openrunapi.domain.schedule.model.dto.UpdateScheduleRequest;
 import com.example.openrunapi.domain.schedule.model.dto.ScheduleResponse;
 import com.example.openrunapi.domain.schedule.model.dto.UpdateSchedulePinnedRequest;
-import com.example.openrunapi.domain.schedule.model.dto.UpdateScheduleGuestRecruitRequest;
-import com.example.openrunapi.domain.schedule.model.dto.UpdateScheduleInterclubRecruitRequest;
-import com.example.openrunapi.domain.schedule.model.dto.PublicRecruitScheduleResponse;
 import com.example.openrunapi.domain.schedule.model.dto.ScheduleCursorResponse;
 import com.example.openrunapi.domain.schedule.model.dto.CreatePublicScheduleRequest;
 import com.example.openrunapi.domain.schedule.model.dto.PublicScheduleResponse;
@@ -143,7 +140,7 @@ public class ScheduleController {
     }
 
     /**
-     * 특정 일정 조회 (공개 접근 허용 - recruit 페이지 등)
+     * 특정 일정 조회 (공개 접근 허용)
      */
     @GetMapping("/{scheduleId}")
     public ResponseEntity<ScheduleResponse> getScheduleById(
@@ -191,50 +188,6 @@ public class ScheduleController {
         Long userId = requireUserId(userDetails);
         ScheduleResponse response = scheduleService.updatePinned(scheduleId, request, userId);
         return ResponseEntity.ok(response);
-    }
-
-    /**
-     * 일정 게스트 모집 ON/OFF 및 안내문 설정 - 운영진 이상
-     */
-    @PatchMapping("/{scheduleId}/guest-recruit")
-    public ResponseEntity<ScheduleResponse> updateGuestRecruit(
-            @PathVariable Long scheduleId,
-            @AuthenticationPrincipal UserDetails userDetails,
-            @RequestBody(required = false) UpdateScheduleGuestRecruitRequest request
-    ) {
-        Long userId = requireUserId(userDetails);
-        ScheduleResponse response = scheduleService.updateGuestRecruit(scheduleId, request, userId);
-        return ResponseEntity.ok(response);
-    }
-
-    /**
-     * 일정 교류전 모집 ON/OFF 및 안내문 설정 - 운영진 이상
-     */
-    @PatchMapping("/{scheduleId}/interclub-recruit")
-    public ResponseEntity<ScheduleResponse> updateInterclubRecruit(
-            @PathVariable Long scheduleId,
-            @AuthenticationPrincipal UserDetails userDetails,
-            @RequestBody(required = false) UpdateScheduleInterclubRecruitRequest request
-    ) {
-        Long userId = requireUserId(userDetails);
-        ScheduleResponse response = scheduleService.updateInterclubRecruit(scheduleId, request, userId);
-        return ResponseEntity.ok(response);
-    }
-
-    /**
-     * 탐색 화면용: 게스트/교류전 모집 중인 일정 목록 (공개)
-     * GET /api/schedules/recruit?type=GUEST&matchType=MENS_DOUBLES&fromDate=2026-01-22&toDate=2026-01-31&limit=10
-     */
-    @GetMapping("/recruit")
-    public ResponseEntity<List<PublicRecruitScheduleResponse>> getPublicRecruitSchedules(
-            @RequestParam(required = false, defaultValue = "GUEST") String type,
-            @RequestParam(required = false) String matchType,
-            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) java.time.LocalDate fromDate,
-            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) java.time.LocalDate toDate,
-            @RequestParam(required = false) Integer limit
-    ) {
-        List<PublicRecruitScheduleResponse> list = scheduleService.getPublicRecruitSchedules(type, matchType, fromDate, toDate, limit);
-        return ResponseEntity.ok(list);
     }
 
     /**

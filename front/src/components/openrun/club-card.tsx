@@ -9,9 +9,10 @@ interface ClubCardProps {
 }
 
 export default function ClubCard({ club, onClick }: ClubCardProps) {
-  const region = [club.regionDepth1, club.regionDepth2]
-    .filter(Boolean)
-    .join(" ") || club.region;
+  // 베이스 지역(시/도)만 보여준다. 운영 데이터상 입도가 제각각이라
+  // ("서울특별시" 6건 vs "서울특별시 구로구" 1건) 구/시까지 붙이면 같은 동네가
+  // 다른 곳처럼 보인다. 비슷한 이름의 클럽을 구분하는 데는 시/도로 충분하다.
+  const region = club.regionDepth1 || (club.region ?? "").split(" ")[0] || null;
 
   return (
     <Card

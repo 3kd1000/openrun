@@ -17,9 +17,6 @@ import com.example.openrunapi.domain.schedule.model.dto.CreateScheduleRequest;
 import com.example.openrunapi.domain.schedule.model.dto.UpdateScheduleRequest;
 import com.example.openrunapi.domain.schedule.model.dto.ScheduleResponse;
 import com.example.openrunapi.domain.schedule.model.dto.UpdateSchedulePinnedRequest;
-import com.example.openrunapi.domain.schedule.model.dto.UpdateScheduleGuestRecruitRequest;
-import com.example.openrunapi.domain.schedule.model.dto.UpdateScheduleInterclubRecruitRequest;
-import com.example.openrunapi.domain.schedule.model.dto.PublicRecruitScheduleResponse;
 import com.example.openrunapi.domain.schedule.model.dto.ScheduleCursorResponse;
 import com.example.openrunapi.domain.schedule.model.dto.CreatePublicScheduleRequest;
 import com.example.openrunapi.domain.schedule.model.dto.PublicScheduleResponse;
@@ -117,18 +114,15 @@ public class ScheduleService {
 
     /**
      * 특정 일정 조회 (권한 정보 포함)
-     * - 클럽일정 + 모집 미진행: 멤버만 조회 가능
-     * - 클럽일정 + 모집 중 (게스트/교류전): 비회원도 조회 가능 (ScheduleRecruitPage 플로우 보존)
+     * - 클럽일정: 멤버만 조회 가능
      * - 공개일정: 누구나 조회 가능
      */
     public ScheduleResponse getScheduleById(Long scheduleId, Long userId) {
         Schedule schedule = scheduleRepository.findById(scheduleId)
                 .orElseThrow(() -> new EntityNotFoundException("해당 ID의 일정을 찾을 수 없습니다: " + scheduleId));
 
-        // 클럽일정 + 모집 미진행: 멤버만 조회 가능
-        if (schedule.isClubSchedule()
-                && !Boolean.TRUE.equals(schedule.getGuestRecruitOpen())
-                && !Boolean.TRUE.equals(schedule.getInterclubRecruitOpen())) {
+        // 클럽일정: 멤버만 조회 가능
+        if (schedule.isClubSchedule()) {
             if (userId == null) {
                 throw new AuthenticationRequiredException("클럽 일정을 조회하려면 로그인이 필요합니다.");
             }
@@ -233,66 +227,6 @@ public class ScheduleService {
     }
 
     /**
-     * 탐색 화면용: 게스트/교류전 모집 중인 공개 일정 목록
-     * - 로그인 없이도 조회 가능 (현재 schedules API는 permitAll)
-     * - 현재 시각 이후(KST) 일정만 노출
-     * - matchType 필터 지원 (MENS_DOUBLES, WOMENS_DOUBLES, MIXED_DOUBLES)
-     * - fromDate/toDate 필터 지원 (날짜 범위 검색)
-     */
-    public List<PublicRecruitScheduleResponse> getPublicRecruitSchedules(
-            String type, String matchType, java.time.LocalDate fromDate, java.time.LocalDate toDate, Integer limit) {
-        LocalDateTime nowKST = TimeValidationUtils.getNowKST();
-        int take = (limit == null || limit <= 0) ? 10 : Math.min(limit, 50);
-
-        List<Schedule> schedules;
-        final String recruitType = (type == null ? "GUEST" : type.toUpperCase());
-        final boolean isInterclub = "INTERCLUB".equals(recruitType);
-        if (isInterclub) {
-            schedules = scheduleRepository.findByInterclubRecruitOpenTrueAndScheduledAtAfterOrderByScheduledAtAsc(nowKST);
-        } else {
-            schedules = scheduleRepository.findByGuestRecruitOpenTrueAndScheduledAtAfterOrderByScheduledAtAsc(nowKST);
-        }
-
-        // matchType 필터 적용
-        if (matchType != null && !matchType.isEmpty()) {
-            try {
-                MatchType filterType = MatchType.valueOf(matchType.toUpperCase());
-                schedules = schedules.stream()
-                        .filter(s -> s.getMatchType() == filterType)
-                        .collect(Collectors.toList());
-            } catch (IllegalArgumentException e) {
-                // 잘못된 matchType은 무시
-            }
-        }
-
-        // 날짜 범위 필터 적용
-        if (fromDate != null || toDate != null) {
-            final LocalDateTime fromDateTime = fromDate != null ? fromDate.atStartOfDay() : null;
-            final LocalDateTime toDateTime = toDate != null ? toDate.plusDays(1).atStartOfDay() : null;
-            schedules = schedules.stream()
-                    .filter(s -> {
-                        LocalDateTime scheduledAt = s.getScheduledAt();
-                        if (fromDateTime != null && scheduledAt.isBefore(fromDateTime)) return false;
-                        if (toDateTime != null && scheduledAt.isAfter(toDateTime)) return false;
-                        return true;
-                    })
-                    .collect(Collectors.toList());
-        }
-
-        if (schedules.size() > take) {
-            schedules = schedules.subList(0, take);
-        }
-
-        // club 정보 붙이기 (N+1이지만 현재는 리스트 소수 + MVP라서 허용)
-        return schedules.stream().map(s -> {
-            Club c = clubRepository.findById(s.getClubId())
-                    .orElseThrow(() -> new EntityNotFoundException("해당 ID의 클럽을 찾을 수 없습니다: " + s.getClubId()));
-            String note = isInterclub ? s.getInterclubRecruitNote() : s.getGuestRecruitNote();
-            return new PublicRecruitScheduleResponse(s, c, isInterclub ? "INTERCLUB" : "GUEST", note);
-        }).collect(Collectors.toList());
-    }
-
-    /**
      * 특정 클럽의 일정을 날짜 범위로 조회
      */
     public List<ScheduleResponse> getSchedulesByDateRange(Long clubId, LocalDateTime start, LocalDateTime end) {
@@ -394,48 +328,6 @@ public class ScheduleService {
 
         boolean pinned = request != null && Boolean.TRUE.equals(request.getPinned());
         schedule.updatePinned(pinned);
-        return new ScheduleResponse(schedule, clubRepository, userRepository, permissionService, userId);
-    }
-
-    /**
-     * 게스트 모집 설정 업데이트 (운영진 이상)
-     */
-    @Transactional
-    public ScheduleResponse updateGuestRecruit(Long scheduleId, UpdateScheduleGuestRecruitRequest request, Long userId) {
-        Schedule schedule = scheduleRepository.findById(scheduleId)
-                .orElseThrow(() -> new EntityNotFoundException("해당 ID의 일정을 찾을 수 없습니다: " + scheduleId));
-
-        if (userId == null) {
-            throw new AuthenticationRequiredException("로그인이 필요합니다.");
-        }
-        if (!permissionService.canManageSchedule(userId, schedule.getClubId())) {
-            throw new PermissionDeniedException("게스트 모집 설정 권한이 없습니다. 운영진 이상만 가능합니다.");
-        }
-
-        Boolean open = request != null ? request.getOpen() : null;
-        String note = request != null ? request.getNote() : null;
-        schedule.updateGuestRecruit(open, note);
-        return new ScheduleResponse(schedule, clubRepository, userRepository, permissionService, userId);
-    }
-
-    /**
-     * 교류전 모집 설정 업데이트 (운영진 이상)
-     */
-    @Transactional
-    public ScheduleResponse updateInterclubRecruit(Long scheduleId, UpdateScheduleInterclubRecruitRequest request, Long userId) {
-        Schedule schedule = scheduleRepository.findById(scheduleId)
-                .orElseThrow(() -> new EntityNotFoundException("해당 ID의 일정을 찾을 수 없습니다: " + scheduleId));
-
-        if (userId == null) {
-            throw new AuthenticationRequiredException("로그인이 필요합니다.");
-        }
-        if (!permissionService.canManageSchedule(userId, schedule.getClubId())) {
-            throw new PermissionDeniedException("교류전 모집 설정 권한이 없습니다. 운영진 이상만 가능합니다.");
-        }
-
-        Boolean open = request != null ? request.getOpen() : null;
-        String note = request != null ? request.getNote() : null;
-        schedule.updateInterclubRecruit(open, note);
         return new ScheduleResponse(schedule, clubRepository, userRepository, permissionService, userId);
     }
 
@@ -901,10 +793,8 @@ public class ScheduleService {
         Schedule schedule = scheduleRepository.findById(scheduleId)
                 .orElseThrow(() -> new EntityNotFoundException("해당 ID의 일정을 찾을 수 없습니다: " + scheduleId));
 
-        // 클럽일정 + 모집 미진행: 멤버만 조회 가능
-        if (schedule.isClubSchedule()
-                && !Boolean.TRUE.equals(schedule.getGuestRecruitOpen())
-                && !Boolean.TRUE.equals(schedule.getInterclubRecruitOpen())) {
+        // 클럽일정: 멤버만 조회 가능
+        if (schedule.isClubSchedule()) {
             if (userId == null) {
                 throw new AuthenticationRequiredException("클럽 대진표를 조회하려면 로그인이 필요합니다.");
             }

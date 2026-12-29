@@ -38,10 +38,6 @@ public class ScheduleResponse {
     private final Boolean isDrawValid;
     private final LocalDateTime drawCreatedAt;
     private final Boolean pinned;
-    private final Boolean guestRecruitOpen;
-    private final String guestRecruitNote;
-    private final Boolean interclubRecruitOpen;
-    private final String interclubRecruitNote;
     private final Integer durationMinutes;
     private final Integer numberOfCourts;
     private final LocalDateTime createdAt;
@@ -92,10 +88,6 @@ public class ScheduleResponse {
         this.isDrawValid = schedule.getIsDrawValid();
         this.drawCreatedAt = schedule.getDrawCreatedAt();
         this.pinned = Boolean.TRUE.equals(schedule.getPinned());
-        this.guestRecruitOpen = Boolean.TRUE.equals(schedule.getGuestRecruitOpen());
-        this.guestRecruitNote = schedule.getGuestRecruitNote();
-        this.interclubRecruitOpen = Boolean.TRUE.equals(schedule.getInterclubRecruitOpen());
-        this.interclubRecruitNote = schedule.getInterclubRecruitNote();
         this.durationMinutes = schedule.getDurationMinutes() != null ? schedule.getDurationMinutes() : 120;
         this.numberOfCourts = schedule.getNumberOfCourts();
         this.createdAt = schedule.getCreatedAt();

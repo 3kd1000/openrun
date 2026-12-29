@@ -29,21 +29,10 @@ public interface ScheduleRepository extends JpaRepository<Schedule, Long>, JpaSp
     List<Schedule> findByClubIdAndScheduledAtAfterOrderByScheduledAtAsc(Long clubId, LocalDateTime after);
 
     /**
-     * 공개 게스트 모집 중인 향후 일정 조회 (오름차순)
-     */
-    List<Schedule> findByGuestRecruitOpenTrueAndScheduledAtAfterOrderByScheduledAtAsc(LocalDateTime after);
-
-    /**
-     * 공개 교류전 모집 중인 향후 일정 조회 (오름차순)
-     */
-    List<Schedule> findByInterclubRecruitOpenTrueAndScheduledAtAfterOrderByScheduledAtAsc(LocalDateTime after);
-
-    /**
-     * 과거 일정 중 pinned/guestRecruitOpen/interclubRecruitOpen이 하나라도 true인 일정 조회
+     * 과거 일정 중 pinned가 true인 일정 조회
      * (배치 작업용)
      */
-    @Query("SELECT s FROM Schedule s WHERE s.scheduledAt < :currentTime " +
-           "AND (s.pinned = true OR s.guestRecruitOpen = true OR s.interclubRecruitOpen = true)")
+    @Query("SELECT s FROM Schedule s WHERE s.scheduledAt < :currentTime AND s.pinned = true")
     List<Schedule> findExpiredSchedulesWithActiveFlags(@Param("currentTime") LocalDateTime currentTime);
 
     /**
