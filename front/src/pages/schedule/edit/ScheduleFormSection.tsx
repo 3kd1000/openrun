@@ -1,28 +1,41 @@
 import React, { useState, useEffect } from "react";
+import { NativeSelect } from "../../../components/openrun/native-select";
 import { format } from "date-fns";
+import { ko } from "date-fns/locale";
+import {
+  formatHourLabel,
+  formatHourLabelShort,
+} from "../../../utils/timeLabel";
 import { X, ChevronDown } from "lucide-react";
 import { clubService } from "../../../services/clubService";
 import type { UserResponse } from "../../../services/userService";
-import type { ScheduleTemplate } from "../../../types/scheduleTemplate";
 import type { MatchType } from "../../../types/schedule";
-import TemplateSection from "./TemplateSection";
-import {
-  parseParticipationPattern,
-  createParticipationPattern,
-} from "../../../utils/participationPatternUtils";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { cn } from "../../../lib/utils";
-import CourtPicker from "../../../components/openrun/court-picker";
+import CourtPicker, {
+  type CourtStep,
+} from "../../../components/openrun/court-picker";
+import {
+  Chip,
+  ChipField,
+  StepBlock,
+  StepDoneButton,
+  StepGroup,
+} from "../../../components/openrun/step-block";
+import ParticipationStartRule from "../../../components/openrun/participation-start-rule";
 
 // native select에 Input(h-9)과 동일한 높이/스타일 적용
-const selectClassName =
-  "h-9 w-full rounded-md border border-input bg-background px-3 text-sm shadow-xs ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50";
 
 // 시간 옵션 생성 (정시만, 00시부터 23시까지)
+/** "1,6" 처럼 이어붙인 코트 번호가 몇 개인지. 비어 있으면 코트 1면으로 본다. */
+const countCourts = (courtNo: string | null | undefined) => {
+  const n = (courtNo ?? "").split(",").filter((x) => x.trim()).length;
+  return n || 1;
+};
+
 const generateTimeOptions = () => {
   const options = [];
   for (let hour = 0; hour < 24; hour++) {
@@ -65,7 +78,6 @@ export interface ScheduleFormData {
 
 interface ScheduleFormSectionProps {
   mode: "create" | "update";
-  currentUserId: number | null;
   isPublicSchedule?: boolean;
   initialData?: {
     clubId?: number;
@@ -90,13 +102,10 @@ interface ScheduleFormSectionProps {
   loading: boolean;
   error: string;
   submitButtonText?: string;
-  /** 위저드에서 넘어온 경우 즐겨찾기 저장 유도 */
-  highlightTemplateSave?: boolean;
 }
 
 export const ScheduleFormSection: React.FC<ScheduleFormSectionProps> = ({
   mode,
-  currentUserId,
   isPublicSchedule = false,
   initialData,
   onSubmit,
@@ -104,7 +113,6 @@ export const ScheduleFormSection: React.FC<ScheduleFormSectionProps> = ({
   loading,
   error,
   submitButtonText = mode === "create" ? "생성" : "저장",
-  highlightTemplateSave = false,
 }) => {
   // 초기 날짜 및 시간 분리 (기본값: +3시간 뒤 정시, 자정 넘어가면 내일)
   const now = new Date();
@@ -122,6 +130,13 @@ export const ScheduleFormSection: React.FC<ScheduleFormSectionProps> = ({
 
   const [selectedDate, setSelectedDate] = useState(defaultDate);
   const [selectedTime, setSelectedTime] = useState(defaultTime);
+
+  /** 지금 펼쳐진 단계. 한 번에 하나만 펼친다.
+   *  날짜·시간은 늘 기본값이 들어 있어 "끝난 단계"이므로, 처음에는 접어두고
+   *  실제로 골라야 하는 장소부터 연다. */
+  const [activeStep, setActiveStep] = useState<"when" | CourtStep | null>(() =>
+    initialData?.courtVenue ? "no" : "venue"
+  );
   const [selectedDuration, setSelectedDuration] = useState(
     initialData?.durationMinutes || 120
   );
@@ -145,12 +160,12 @@ export const ScheduleFormSection: React.FC<ScheduleFormSectionProps> = ({
     region: initialData?.region || "",
   });
 
-  // 지역 드롭다운 state (공개일정용: "서울특별시 강남구" → depth1/depth2 분리)
-  const [regionDepth1, setRegionDepth1] = useState(() => {
+  // 지역은 더 이상 화면에서 입력받지 않는다(공개일정 제거). 기존 값만 그대로 보존한다.
+  const [regionDepth1] = useState(() => {
     const r = initialData?.region || "";
     return r.split(" ")[0] || "";
   });
-  const [regionDepth2, setRegionDepth2] = useState(() => {
+  const [regionDepth2] = useState(() => {
     const r = initialData?.region || "";
     const parts = r.split(" ");
     return parts.length > 1 ? parts.slice(1).join(" ") : "";
@@ -173,36 +188,21 @@ export const ScheduleFormSection: React.FC<ScheduleFormSectionProps> = ({
       (!!initialData?.durationMinutes && initialData.durationMinutes !== 120)
   );
 
-  const [participationStartEnabled, setParticipationStartEnabled] = useState(
-    !!initialData?.participationStartAt
+  // 기간 칩에 없는 값(30·90·150·300분)을 쓰는 중이면 드롭다운을 펼친 채로 둔다.
+  // 500 단위로 안 떨어지는 금액(4,750원 등)을 쓸 때만 입력칸을 연다.
+  const [costManual, setCostManual] = useState(
+    () => !!initialData?.cost && initialData.cost % 500 !== 0
   );
-  const [isEditingParticipationStart, setIsEditingParticipationStart] =
-    useState(false);
-  const [participationStartDate, setParticipationStartDate] = useState("");
-  const [participationStartHour, setParticipationStartHour] = useState(0); // 0~23시
-  const [participationStartMinute, setParticipationStartMinute] = useState<
-    0 | 30
-  >(0);
 
-  // 초기 데이터로 participationStartAt 설정
-  useEffect(() => {
-    if (initialData?.participationStartAt) {
-      const participationDate = initialData.participationStartAt.split("T")[0];
-      const participationTime = initialData.participationStartAt.split("T")[1];
-      setParticipationStartDate(participationDate);
+  const [durationManual, setDurationManual] = useState(
+    () => ![120, 180, 240].includes(initialData?.durationMinutes ?? 120)
+  );
 
-      if (participationTime) {
-        const [hourStr, minuteStr] = participationTime.split(":");
-        const hour24 = parseInt(hourStr);
-        const minute = parseInt(minuteStr);
-
-        setParticipationStartHour(hour24);
-        setParticipationStartMinute(minute as 0 | 30);
-      }
-    } else {
-      setParticipationStartDate(defaultDate);
-    }
-  }, [initialData?.participationStartAt, defaultDate]);
+  // 참가신청 시작 일시. 규칙 UI 가 계산해서 넣어주는 값 하나로 끝난다.
+  // 예전에는 활성여부 / 편집중 / 날짜 / 시 / 분 다섯 개를 따로 들고 있었다.
+  const [participationStartAt, setParticipationStartAt] = useState<string | null>(
+    initialData?.participationStartAt ?? null
+  );
 
   // 클럽 회원 목록 조회 (공개일정에서는 스킵)
   useEffect(() => {
@@ -230,94 +230,6 @@ export const ScheduleFormSection: React.FC<ScheduleFormSectionProps> = ({
     fetchClubMembers();
   }, [initialData?.clubId, initialData?.reservedByUserId, isPublicSchedule]);
 
-  // 참가신청 시작시간을 HH:mm 형식으로 변환 (24시간제)
-  const getParticipationStartTime = (): string => {
-    return `${String(participationStartHour).padStart(2, "0")}:${String(
-      participationStartMinute
-    ).padStart(2, "0")}`;
-  };
-
-  // 참가신청 시작시간을 포맷팅된 문자열로 변환 (yyyy.mm.dd HH:mm)
-  const getFormattedParticipationStart = (): string => {
-    if (!participationStartDate) return "";
-    const date = new Date(participationStartDate);
-    const formattedDate = format(date, "yyyy.MM.dd");
-    const formattedTime = getParticipationStartTime();
-    return `${formattedDate} ${formattedTime}`;
-  };
-
-  // 템플릿 콜백 함수들
-  const handleScheduleTemplateSelect = (template: ScheduleTemplate) => {
-    setFormData({
-      ...formData,
-      courtName: template.courtName || "",
-      maxCapacity: template.maxCapacity || 4,
-      cost: template.cost || undefined,
-      courtAddress: template.courtAddress || "",
-      matchType: (template.matchType as MatchType) || undefined,
-      numberOfCourts: template.numberOfCourts || undefined,
-    });
-    // 지역 드롭다운 업데이트
-    if (template.region) {
-      const parts = template.region.split(" ");
-      setRegionDepth1(parts[0] || "");
-      setRegionDepth2(parts.length > 1 ? parts.slice(1).join(" ") : "");
-    }
-  };
-
-  const handleScheduleTemplateDeselect = () => {
-    setFormData({
-      ...formData,
-      courtName: "",
-      maxCapacity: 4,
-      cost: undefined,
-      courtAddress: "",
-      matchType: undefined,
-      numberOfCourts: undefined,
-    });
-    setRegionDepth1("");
-    setRegionDepth2("");
-  };
-
-  const handleParticipationTemplateSelect = (template: ScheduleTemplate) => {
-    if (template.participationStartPattern) {
-      setParticipationStartEnabled(true);
-      const parsed = parseParticipationPattern(
-        template.participationStartPattern
-      );
-      if (parsed) {
-        const { day, hour, minute } = parsed;
-
-        // 오늘 날짜를 기준으로 참가신청 시작 날짜 계산 (등록 시점의 월 사용)
-        const today = new Date();
-        const currentYear = today.getFullYear();
-        const currentMonth = today.getMonth();
-
-        // 해당 월의 마지막 날 계산
-        const lastDay = new Date(currentYear, currentMonth + 1, 0).getDate();
-        const actualDay = Math.min(day, lastDay);
-
-        const participationDate = new Date(
-          currentYear,
-          currentMonth,
-          actualDay
-        );
-        setParticipationStartDate(format(participationDate, "yyyy-MM-dd"));
-
-        // 시간 설정 (24시간제)
-        setParticipationStartHour(hour);
-        setParticipationStartMinute(minute as 0 | 30);
-      }
-    }
-  };
-
-  const handleParticipationTemplateDeselect = () => {
-    setParticipationStartEnabled(false);
-    setParticipationStartDate(defaultDate);
-    setParticipationStartHour(0);
-    setParticipationStartMinute(0);
-  };
-
   // 예약자 선택
   const handleSelectReservedBy = (member: UserResponse) => {
     setSelectedReservedBy(member);
@@ -342,10 +254,6 @@ export const ScheduleFormSection: React.FC<ScheduleFormSectionProps> = ({
     e.preventDefault();
 
     const scheduledAt = `${selectedDate}T${selectedTime}:00`;
-    const participationStartAt = participationStartEnabled
-      ? `${participationStartDate}T${getParticipationStartTime()}:00`
-      : null;
-
     const submitData: ScheduleFormData = {
       clubId: formData.clubId,
       scheduledAt,
@@ -370,91 +278,111 @@ export const ScheduleFormSection: React.FC<ScheduleFormSectionProps> = ({
 
   const timeOptions = generateTimeOptions();
 
+  // 코트 수를 비워두면 대진 생성기가 쓰는 값. getGamesPerRound() 와 같은 식이다.
+  const autoCourts = Math.floor((formData.maxCapacity || 0) / 4) || 1;
+
   return (
-    <form onSubmit={handleSubmit}>
+    <form onSubmit={handleSubmit} className="pt-4">
       {error && (
         <div className="mb-4 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">
           {error}
         </div>
       )}
 
-      {/* 즐겨찾기 */}
-      {currentUserId && (
-        <TemplateSection
-          templateType="SCHEDULE"
-          currentUserId={currentUserId}
-          title="즐겨찾기"
-          onTemplateSelect={handleScheduleTemplateSelect}
-          onTemplateDeselect={handleScheduleTemplateDeselect}
-          saveFormData={{
-            courtName: formData.courtName,
-            maxCapacity: formData.maxCapacity,
-            cost: formData.cost,
-            courtAddress: formData.courtAddress,
-            region: [regionDepth1, regionDepth2].filter(Boolean).join(" ") || undefined,
-            matchType: formData.matchType || undefined,
-            numberOfCourts: formData.numberOfCourts,
-          }}
-          highlightSave={highlightTemplateSave}
-        />
-      )}
-
-      {/* 날짜 / 시간 */}
-      <div className="grid grid-cols-2 gap-2 mb-2">
-        <div className="min-w-0 space-y-1.5">
-          <Label className="text-xs text-muted-foreground">날짜 *</Label>
-          <div className="relative min-w-0">
-            <input
-              type="date"
-              value={selectedDate}
-              onChange={(e) => setSelectedDate(e.target.value)}
-              required
-              className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10 [&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:inset-0 [&::-webkit-calendar-picker-indicator]:w-full [&::-webkit-calendar-picker-indicator]:h-full [&::-webkit-calendar-picker-indicator]:opacity-0 [&::-webkit-calendar-picker-indicator]:cursor-pointer"
-            />
-            <Input
-              type="text"
-              value={selectedDate ? format(new Date(selectedDate + "T00:00:00"), "yy.MM.dd") : ""}
-              readOnly
-              tabIndex={-1}
-              className="pointer-events-none"
-              placeholder="날짜 선택"
-            />
+      {/* 1 → 3단계: 언제 / 어디서 / 몇 번.
+          날짜가 먼저인 이유: 사람들이 말할 때 "12월 29일에 골드 3번" 순서로 말하고,
+          캘린더에서 날짜 칸을 눌러 들어오면 날짜가 이미 채워진 채 시작한다.
+          늘 값이 있는 단계라 접힌 상태로 시작해 바로 장소부터 고르게 된다. */}
+      <StepGroup>
+        <StepBlock
+          index={1}
+          label="언제 하나요?"
+          active={activeStep === "when"}
+          done={!!selectedDate && !!selectedTime}
+          summary={
+            selectedDate
+              ? `${format(new Date(selectedDate + "T00:00:00"), "M월 d일 (E)", {
+                  locale: ko,
+                })} ${formatHourLabelShort(selectedTime)}`
+              : undefined
+          }
+          onReopen={() => setActiveStep("when")}
+        >
+          <div className="mx-auto grid max-w-xs grid-cols-2 gap-2">
+            <div className="min-w-0">
+                <div className="relative min-w-0">
+                  <input
+                    type="date"
+                    value={selectedDate}
+                    onChange={(e) => setSelectedDate(e.target.value)}
+                    required
+                    className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10 [&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:inset-0 [&::-webkit-calendar-picker-indicator]:w-full [&::-webkit-calendar-picker-indicator]:h-full [&::-webkit-calendar-picker-indicator]:opacity-0 [&::-webkit-calendar-picker-indicator]:cursor-pointer"
+                  />
+                  <Input
+                    type="text"
+                    value={
+                      selectedDate
+                        ? format(new Date(selectedDate + "T00:00:00"), "M월 d일 (E)", {
+                            locale: ko,
+                          })
+                        : ""
+                    }
+                    readOnly
+                    tabIndex={-1}
+                    className="pointer-events-none"
+                    placeholder="날짜 선택"
+                  />
+                </div>
+            </div>
+            <div className="min-w-0">
+                <NativeSelect
+                  value={selectedTime}
+                  onChange={(e) => setSelectedTime(e.target.value)}
+                  required
+                >
+                  {timeOptions.map((time) => (
+                    <option key={time} value={time}>
+                      {formatHourLabel(time)}
+                    </option>
+                  ))}
+                </NativeSelect>
+            </div>
           </div>
-        </div>
-        <div className="min-w-0 space-y-1.5">
-          <Label className="text-xs text-muted-foreground">시간 *</Label>
-          <select
-            className={selectClassName}
-            value={selectedTime}
-            onChange={(e) => setSelectedTime(e.target.value)}
-            required
-          >
-            {timeOptions.map((time) => (
-              <option key={time} value={time}>
-                {time}
-              </option>
-            ))}
-          </select>
-        </div>
-      </div>
 
-      {/* 코트: 장소 → 번호 2단계 선택.
-          예전에는 코트명을 매번 타이핑해서 같은 코트가 여러 표기로 갈라졌다. */}
-      <div className="mb-3">
+          <StepDoneButton
+            onClick={() => setActiveStep(formData.courtVenue ? "no" : "venue")}
+            disabled={!selectedDate || !selectedTime}
+            label="다음"
+          />
+        </StepBlock>
+
+        {/* 코트: 장소 → 번호 2단계 선택.
+            예전에는 코트명을 매번 타이핑해서 같은 코트가 여러 표기로 갈라졌다. */}
         <CourtPicker
           clubId={formData.clubId ?? null}
+          startIndex={2}
+          activeStep={activeStep === "when" ? null : activeStep}
+          onActiveStepChange={setActiveStep}
           value={{ courtVenue: formData.courtVenue, courtNo: formData.courtNo }}
-          onChange={(v) =>
+          onChange={(v) => {
+            // 코트를 여러 개 고르면 정원도 그만큼 는다. 운영 데이터에서 코트 둘을
+            // 따로 등록한 16묶음이 거의 전부 4+4 였다. 사용자가 손으로 바꾼 값은
+            // 덮지 않는다 (= 지금 값이 코트 수에서 나온 값일 때만 다시 계산).
+            const courts = countCourts(v.courtNo);
+            const prevCourts = countCourts(formData.courtNo);
+            const derived = formData.maxCapacity === prevCourts * 4;
             setFormData({
               ...formData,
               courtVenue: v.courtVenue,
               courtNo: v.courtNo,
+              maxCapacity: derived ? courts * 4 : formData.maxCapacity,
               // courtName 은 서버가 다시 만들지만, 화면에서도 즉시 맞춰 보여준다.
               courtName: buildCourtName(v.courtVenue, v.courtNo, formData.title),
-            })
-          }
+            });
+          }}
         />
-      </div>
+      </StepGroup>
+      <div className="h-3" />
 
       {/* 일정 제목. 캘린더에 보이는 게 코트명이라, '가을 운동회' 같은 건
           설명으로 밀면 안 된다. 비우면 "장소 번호" 가 그대로 표시된다. */}
@@ -509,138 +437,14 @@ export const ScheduleFormSection: React.FC<ScheduleFormSectionProps> = ({
           <div className="border-t border-border my-4" />
           <p className="text-xs font-semibold text-muted-foreground mb-3">클럽 일정 설정</p>
 
-          {/* 참가신청 시작 시간 체크박스 */}
-          <div className="mb-3 flex items-center gap-2">
-            <Checkbox
-              id="participation-start"
-              checked={participationStartEnabled}
-              onCheckedChange={(checked) => {
-                const enabled = !!checked;
-                setParticipationStartEnabled(enabled);
-                if (!enabled) {
-                  setIsEditingParticipationStart(false);
-                } else if (enabled && !participationStartDate) {
-                  setIsEditingParticipationStart(true);
-                }
-              }}
+          {/* 참가신청 시작: 아웃룩 규칙처럼 주기 → 날짜 → 시각 */}
+          <div className="mb-4">
+            <ParticipationStartRule
+              scheduledDate={selectedDate}
+              value={participationStartAt}
+              onChange={setParticipationStartAt}
             />
-            <Label
-              htmlFor="participation-start"
-              className="text-sm cursor-pointer"
-            >
-              참가신청 시작 시간 설정
-            </Label>
           </div>
-
-          {/* 참가신청 시작시간 에디터 */}
-          {!isEditingParticipationStart ? (
-            <div className="mb-3">
-              <div
-                className={`flex items-center justify-between rounded-md border px-3 py-2.5 text-sm ${
-                  participationStartEnabled
-                    ? "bg-muted/50"
-                    : "bg-muted/30 opacity-60"
-                }`}
-              >
-                <span className="flex-1">
-                  {participationStartDate
-                    ? getFormattedParticipationStart()
-                    : "날짜와 시간을 설정해주세요"}
-                </span>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setIsEditingParticipationStart(true)}
-                  disabled={!participationStartEnabled}
-                >
-                  수정
-                </Button>
-              </div>
-            </div>
-          ) : (
-            <>
-              <div className="flex gap-2 mb-2">
-                <div className="flex-1 min-w-0 space-y-1.5">
-                  <Label className="text-xs text-muted-foreground">시작 날짜 *</Label>
-                  <Input
-                    type="date"
-                    value={participationStartDate}
-                    onChange={(e) => setParticipationStartDate(e.target.value)}
-                    disabled={!participationStartEnabled}
-                    required
-                  />
-                </div>
-                <div className="flex-1 min-w-0 space-y-1.5">
-                  <Label className="text-xs text-muted-foreground">시간 *</Label>
-                  <select
-                    className={selectClassName}
-                    value={participationStartHour}
-                    onChange={(e) =>
-                      setParticipationStartHour(parseInt(e.target.value))
-                    }
-                    disabled={!participationStartEnabled}
-                    required
-                  >
-                    {Array.from({ length: 24 }, (_, i) => i).map((hour) => (
-                      <option key={hour} value={hour}>
-                        {String(hour).padStart(2, "0")}시
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div className="flex-1 min-w-0 space-y-1.5">
-                  <Label className="text-xs text-muted-foreground">분 *</Label>
-                  <select
-                    className={selectClassName}
-                    value={participationStartMinute}
-                    onChange={(e) =>
-                      setParticipationStartMinute(
-                        parseInt(e.target.value) as 0 | 30
-                      )
-                    }
-                    disabled={!participationStartEnabled}
-                    required
-                  >
-                    <option value={0}>00분</option>
-                    <option value={30}>30분</option>
-                  </select>
-                </div>
-              </div>
-              <Button
-                type="button"
-                size="sm"
-                className="mb-3"
-                onClick={() => {
-                  if (participationStartDate) {
-                    setIsEditingParticipationStart(false);
-                  }
-                }}
-              >
-                완료
-              </Button>
-            </>
-          )}
-
-          {/* 참가신청 즐겨찾기 */}
-          {currentUserId && (
-            <TemplateSection
-              templateType="PARTICIPATION_START"
-              currentUserId={currentUserId}
-              title="참가신청 즐겨찾기"
-              onTemplateSelect={handleParticipationTemplateSelect}
-              onTemplateDeselect={handleParticipationTemplateDeselect}
-              saveFormData={{
-                participationStartPattern: participationStartEnabled
-                  ? createParticipationPattern(
-                      new Date(participationStartDate).getDate(),
-                      participationStartHour,
-                      participationStartMinute
-                    )
-                  : null,
-              }}
-            />
-          )}
 
           {/* 예약자 */}
           <div className="mb-3 space-y-1.5">
@@ -702,79 +506,165 @@ export const ScheduleFormSection: React.FC<ScheduleFormSectionProps> = ({
       </button>
       {showDetails && (
         <>
-          <div className="grid grid-cols-2 gap-2 mb-2">
-            <div className="min-w-0 space-y-1.5">
-              <Label className="text-xs text-muted-foreground">기간</Label>
-              <select
-                className={selectClassName}
-                value={selectedDuration}
-                onChange={(e) => setSelectedDuration(parseInt(e.target.value))}
+          {/* 기간: 운영 317건 중 120분이 302건(95.3%)이다. 나머지는 3·4시간.
+              드롭다운 8칸을 뒤질 일이 아니라 칩 세 개면 끝난다. */}
+          <ChipField label="기간">
+            {[120, 180, 240].map((m) => (
+              <Chip
+                key={m}
+                selected={selectedDuration === m && !durationManual}
+                onClick={() => {
+                  setSelectedDuration(m);
+                  setDurationManual(false);
+                }}
               >
-                <option value={30}>30분</option>
-                <option value={60}>1시간</option>
-                <option value={90}>1시간 30분</option>
-                <option value={120}>2시간</option>
-                <option value={150}>2시간 30분</option>
-                <option value={180}>3시간</option>
-                <option value={240}>4시간</option>
-                <option value={300}>5시간</option>
-              </select>
+                {m / 60}시간
+              </Chip>
+            ))}
+            {durationManual ? (
+              <div className="w-36">
+                <NativeSelect
+                  value={selectedDuration}
+                  onChange={(e) => setSelectedDuration(parseInt(e.target.value))}
+                >
+                  {[30, 60, 90, 120, 150, 180, 240, 300].map((m) => (
+                    <option key={m} value={m}>
+                      {m < 60
+                        ? `${m}분`
+                        : m % 60 === 0
+                          ? `${m / 60}시간`
+                          : `${Math.floor(m / 60)}시간 ${m % 60}분`}
+                    </option>
+                  ))}
+                </NativeSelect>
+              </div>
+            ) : (
+              <Chip selected={false} onClick={() => setDurationManual(true)}>
+                다른 시간
+              </Chip>
+            )}
+          </ChipField>
+
+          {/* 코트 수: 비워두면 서버와 대진 생성기 양쪽이 이미 인원÷4 로 계산한다.
+              그 숫자를 보여줘야 "자동" 이 뭘 뜻하는지 알 수 있다. */}
+          <ChipField label="코트 수">
+            <Chip
+              selected={!formData.numberOfCourts}
+              onClick={() =>
+                setFormData({ ...formData, numberOfCourts: undefined })
+              }
+            >
+              자동 ({autoCourts}코트)
+            </Chip>
+            {[1, 2, 3, 4].map((n) => (
+              <Chip
+                key={n}
+                selected={formData.numberOfCourts === n}
+                onClick={() =>
+                  setFormData({ ...formData, numberOfCourts: n })
+                }
+              >
+                {n}
+              </Chip>
+            ))}
+          </ChipField>
+
+          {/* 모임 타입: 65% 가 미지정, 33% 가 남복이다. 전부 칩으로 꺼내도 다섯 개뿐. */}
+          <ChipField label="모임 타입">
+            {(
+              [
+                ["NONE", "안 정함"],
+                ["MEN_DOUBLES", "남복"],
+                ["WOMEN_DOUBLES", "여복"],
+                ["MIXED_DOUBLES", "혼복"],
+                ["SINGLES", "단식"],
+              ] as const
+            ).map(([v, label]) => (
+              <Chip
+                key={v}
+                selected={(formData.matchType || "NONE") === v}
+                onClick={() =>
+                  setFormData({
+                    ...formData,
+                    matchType: (v === "NONE" ? null : v) as MatchType,
+                  })
+                }
+              >
+                {label}
+              </Chip>
+            ))}
+          </ChipField>
+        {/* 참가 비용: 은행앱 입금 화면처럼 누를 때마다 더해진다.
+            금액은 숫자 키패드로 또박또박 치기 번거롭고 자릿수를 틀리기 쉽다.
+            운영 91건 중 10,000원이 54건이고 나머지도 1,500 / 8,000 / 13,000 /
+            15,000 처럼 500 단위라, 네 버튼 조합으로 거의 다 만들어진다.
+            4,750원 같은 예외(7건)를 위해 직접 입력은 남겨둔다. */}
+        <ChipField label="참가 비용">
+          <div className="w-full">
+            <div className="mb-2 flex items-baseline justify-center gap-1 rounded-2xl bg-accent/50 py-3">
+              {formData.cost ? (
+                <>
+                  <span className="text-xl font-bold text-foreground">
+                    {formData.cost.toLocaleString()}
+                  </span>
+                  <span className="text-sm font-bold text-accent-foreground">
+                    원
+                  </span>
+                </>
+              ) : (
+                <span className="text-sm font-semibold text-muted-foreground">
+                  참가비 없음
+                </span>
+              )}
             </div>
-          </div>
-          <div className="flex gap-2 mb-2">
-            <div className="flex-1 min-w-0 space-y-1.5">
-              <Label className="text-xs text-muted-foreground">코트 수</Label>
+            <div className="flex flex-wrap gap-2">
+              {[500, 1000, 5000, 10000].map((amount) => (
+                <Chip
+                  key={amount}
+                  selected={false}
+                  onClick={() =>
+                    setFormData({
+                      ...formData,
+                      cost: (formData.cost ?? 0) + amount,
+                    })
+                  }
+                >
+                  +{amount.toLocaleString()}
+                </Chip>
+              ))}
+              <Chip
+                selected={false}
+                onClick={() => {
+                  setFormData({ ...formData, cost: undefined });
+                  setCostManual(false);
+                }}
+              >
+                초기화
+              </Chip>
+              {!costManual && (
+                <Chip selected={false} onClick={() => setCostManual(true)}>
+                  직접 입력
+                </Chip>
+              )}
+            </div>
+            {costManual && (
               <Input
+                autoFocus
                 type="number"
-                value={formData.numberOfCourts || ""}
+                min="0"
+                value={formData.cost ?? ""}
                 onChange={(e) =>
                   setFormData({
                     ...formData,
-                    numberOfCourts: e.target.value
-                      ? parseInt(e.target.value)
-                      : undefined,
+                    cost: e.target.value ? parseInt(e.target.value) : undefined,
                   })
                 }
-                min="1"
-                placeholder="자동"
+                placeholder="예: 4750"
+                className="mt-2 text-center"
               />
-            </div>
-            <div className="flex-1 min-w-0 space-y-1.5">
-              <Label className="text-xs text-muted-foreground">모임 타입</Label>
-              <select
-                className={selectClassName}
-                value={formData.matchType || "NONE"}
-                onChange={(e) => {
-                  const value = e.target.value;
-                  setFormData({
-                    ...formData,
-                    matchType: (value === "NONE" ? null : value) as MatchType,
-                  });
-                }}
-              >
-                <option value="NONE">선택안함</option>
-                <option value="MEN_DOUBLES">남복</option>
-                <option value="WOMEN_DOUBLES">여복</option>
-                <option value="MIXED_DOUBLES">혼복</option>
-                <option value="SINGLES">단식</option>
-              </select>
-            </div>
+            )}
           </div>
-        {/* 참가 비용 */}
-        <div className="mb-3 space-y-1.5">
-          <Label className="text-xs text-muted-foreground">참가 비용</Label>
-          <Input
-            type="number"
-            value={formData.cost || ""}
-            onChange={(e) =>
-              setFormData({
-                ...formData,
-                cost: e.target.value ? parseInt(e.target.value) : undefined,
-              })
-            }
-            placeholder="25000"
-          />
-        </div>
+        </ChipField>
 
         {/* 설명 */}
         <div className="mb-3 space-y-1.5">
