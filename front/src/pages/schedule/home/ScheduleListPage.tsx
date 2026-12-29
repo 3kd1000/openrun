@@ -721,9 +721,7 @@ const ScheduleListPage: React.FC = () => {
       <div className="sticky top-[48px] max-[768px]:top-[42px] max-[425px]:top-[40px] max-[359px]:top-[36px] z-[99] bg-background px-4 pb-3 pt-2 shadow-sm">
         {/* 클럽일정만 쓴다. 개인일정 탭은 화면에서 뺐다(코드 경로는 /schedules/my 로 남겨둠). */}
 
-        {/* 액션 줄. 둘 다 모달/화면 전환을 일으키는 같은 성격이라 나란히 둔다.
-            보기 전환(캘린더/리스트)은 아래 내용의 생김새를 바꾸는 것이라
-            성격이 달라서, 여기가 아니라 내용 바로 위로 내려보냈다. */}
+        {/* 액션 줄. 둘 다 모달/화면 전환을 일으키는 같은 성격이라 나란히 둔다. */}
         <div className="grid grid-cols-2 gap-2">
           {scheduleMode === "club" && (
             <>
@@ -791,25 +789,30 @@ const ScheduleListPage: React.FC = () => {
             </div>
           )}
         </div>
-      </div>
 
-      {/* 콘텐츠 영역 */}
-      <div className="px-4 pt-3 pb-4">
-        {/* 보기 전환. 자기가 바꾸는 화면 바로 위에 붙여둔다. */}
-        <div className="mb-2 flex justify-end">
+        {/* 보기 전환. 영향 범위가 가장 작은 컨트롤이라 맨 아래, 오른쪽에 둔다.
+            바로 밑 내용의 생김새만 바꾸고 데이터는 그대로다.
+            스티키 블록 밖으로 빼면 리스트뷰에서 위로 스크롤할 때 과거 일정이
+            앞에 붙으면서 토글이 계속 밀려 올라가 영영 닿지 않는다.
+            여기가 스티키 안이면서 내용 바로 위인 자리다. */}
+        <div className="mt-2 flex justify-end">
           <Tabs value={viewMode} onValueChange={handleViewModeChange}>
-            <TabsList className="h-10">
-              <TabsTrigger value="calendar" className="gap-1.5 px-4">
-                <Calendar size={16} />
+            <TabsList className="h-9">
+              <TabsTrigger value="calendar" className="gap-1.5 px-3">
+                <Calendar size={15} />
                 캘린더
               </TabsTrigger>
-              <TabsTrigger value="list" className="gap-1.5 px-4">
-                <List size={16} />
+              <TabsTrigger value="list" className="gap-1.5 px-3">
+                <List size={15} />
                 리스트
               </TabsTrigger>
             </TabsList>
           </Tabs>
         </div>
+      </div>
+
+      {/* 콘텐츠 영역 */}
+      <div className="px-4 pt-3 pb-4">
 
         {viewMode === "calendar" ? (
           <ScheduleCalendarView
