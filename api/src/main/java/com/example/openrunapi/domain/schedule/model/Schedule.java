@@ -92,17 +92,6 @@ public class Schedule {
     @Column(name = "pinned", nullable = false)
     private Boolean pinned = false;
 
-    @Column(name = "guest_recruit_open", nullable = false)
-    private Boolean guestRecruitOpen = false;
-
-    @Column(name = "guest_recruit_note", columnDefinition = "TEXT")
-    private String guestRecruitNote;
-
-    @Column(name = "interclub_recruit_open", nullable = false)
-    private Boolean interclubRecruitOpen = false;
-
-    @Column(name = "interclub_recruit_note", columnDefinition = "TEXT")
-    private String interclubRecruitNote;
 
     @Column(name = "duration_minutes")
     private Integer durationMinutes = 120;
@@ -288,15 +277,6 @@ public class Schedule {
         this.pinned = pinned;
     }
 
-    public void updateGuestRecruit(Boolean open, String note) {
-        if (open != null) this.guestRecruitOpen = open;
-        if (note != null) this.guestRecruitNote = note;
-    }
-
-    public void updateInterclubRecruit(Boolean open, String note) {
-        if (open != null) this.interclubRecruitOpen = open;
-        if (note != null) this.interclubRecruitNote = note;
-    }
 
     public void updatePublicFields(String courtAddress, String region) {
         this.courtAddress = courtAddress;

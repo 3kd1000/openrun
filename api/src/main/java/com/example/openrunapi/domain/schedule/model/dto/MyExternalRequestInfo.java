@@ -13,6 +13,6 @@ import java.time.LocalDateTime;
 public class MyExternalRequestInfo {
     private final Long requestId;
     private final String status;    // PENDING, APPROVED, REJECTED, CANCELLED, null
-    private final String type;      // GUEST, INTERCLUB
+    private final String type;      // JOIN
     private final LocalDateTime createdAt;
 }

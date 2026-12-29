@@ -186,65 +186,6 @@ describe("scheduleService", () => {
     });
   });
 
-  describe("updateGuestRecruit", () => {
-    it("게스트 모집 ON 설정 (메모 포함)", async () => {
-      const recruitSchedule = {
-        ...mockSchedule,
-        guestRecruitOpen: true,
-        guestRecruitNote: "NTRP 3.5 이상",
-      };
-      vi.mocked(axios.patch).mockResolvedValueOnce({ data: recruitSchedule });
-
-      const result = await scheduleService.updateGuestRecruit(
-        1,
-        true,
-        "NTRP 3.5 이상"
-      );
-
-      expect(axios.patch).toHaveBeenCalledWith(
-        "/schedules/1/guest-recruit",
-        { open: true, note: "NTRP 3.5 이상" }
-      );
-      expect(result.guestRecruitOpen).toBe(true);
-    });
-
-    it("게스트 모집 OFF 설정", async () => {
-      const recruitSchedule = { ...mockSchedule, guestRecruitOpen: false };
-      vi.mocked(axios.patch).mockResolvedValueOnce({ data: recruitSchedule });
-
-      const result = await scheduleService.updateGuestRecruit(1, false);
-
-      expect(axios.patch).toHaveBeenCalledWith(
-        "/schedules/1/guest-recruit",
-        { open: false, note: null }
-      );
-      expect(result.guestRecruitOpen).toBe(false);
-    });
-  });
-
-  describe("updateInterclubRecruit", () => {
-    it("교류전 모집 ON 설정", async () => {
-      const recruitSchedule = {
-        ...mockSchedule,
-        interclubRecruitOpen: true,
-        interclubRecruitNote: "4vs4 교류전",
-      };
-      vi.mocked(axios.patch).mockResolvedValueOnce({ data: recruitSchedule });
-
-      const result = await scheduleService.updateInterclubRecruit(
-        1,
-        true,
-        "4vs4 교류전"
-      );
-
-      expect(axios.patch).toHaveBeenCalledWith(
-        "/schedules/1/interclub-recruit",
-        { open: true, note: "4vs4 교류전" }
-      );
-      expect(result.interclubRecruitOpen).toBe(true);
-    });
-  });
-
   describe("에러 처리", () => {
     it("API 에러 시 예외 발생", async () => {
       const error = new Error("Network Error");

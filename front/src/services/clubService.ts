@@ -92,47 +92,6 @@ export const clubService = {
     return response.data;
   },
 
-  applyGuestRecruit: async (clubId: number, scheduleId: number): Promise<ExternalRequestResponse> => {
-    const response = await axiosInstance.post(`/clubs/${clubId}/guest-recruit/${scheduleId}/apply`);
-    return response.data;
-  },
-
-  cancelGuestRecruit: async (clubId: number, scheduleId: number): Promise<ExternalRequestResponse> => {
-    const response = await axiosInstance.delete(`/clubs/${clubId}/guest-recruit/${scheduleId}/apply`);
-    return response.data;
-  },
-
-  getMyGuestRecruitRequest: async (clubId: number, scheduleId: number): Promise<ExternalRequestResponse> => {
-    const response = await axiosInstance.get(`/clubs/${clubId}/guest-recruit/${scheduleId}/my-request`);
-    return response.data;
-  },
-
-  createGuestRecruitInquiry: async (clubId: number, scheduleId: number, content: string): Promise<Post> => {
-    const response = await axiosInstance.post(`/clubs/${clubId}/guest-recruit/${scheduleId}/inquiry`, { content });
-    return response.data;
-  },
-
-  // ---- 교류전 모집 ----
-  applyInterclubRecruit: async (clubId: number, scheduleId: number): Promise<ExternalRequestResponse> => {
-    const response = await axiosInstance.post(`/clubs/${clubId}/interclub-recruit/${scheduleId}/apply`);
-    return response.data;
-  },
-
-  cancelInterclubRecruit: async (clubId: number, scheduleId: number): Promise<ExternalRequestResponse> => {
-    const response = await axiosInstance.delete(`/clubs/${clubId}/interclub-recruit/${scheduleId}/apply`);
-    return response.data;
-  },
-
-  getMyInterclubRecruitRequest: async (clubId: number, scheduleId: number): Promise<ExternalRequestResponse> => {
-    const response = await axiosInstance.get(`/clubs/${clubId}/interclub-recruit/${scheduleId}/my-request`);
-    return response.data;
-  },
-
-  createInterclubRecruitInquiry: async (clubId: number, scheduleId: number, content: string): Promise<Post> => {
-    const response = await axiosInstance.post(`/clubs/${clubId}/interclub-recruit/${scheduleId}/inquiry`, { content });
-    return response.data;
-  },
-
   // ---- 가입 문의 (클럽 단위, 1 사용자 1 스레드) ----
   getMyJoinRequest: async (clubId: number): Promise<ExternalRequestResponse> => {
     const response = await axiosInstance.get(`/clubs/${clubId}/join/my-request`);

@@ -29,8 +29,6 @@ public class ClubPolicy {
     @Column(name = "auto_join_enabled", nullable = false)
     private Boolean autoJoinEnabled = false;  // 자동 가입 승인 (true = 자동, false = 승인필요)
 
-    @Column(name = "interclub_recruitment_open", nullable = false)
-    private Boolean interclubRecruitmentOpen = false;  // 교류전 모집 공개
 
     @Column(name = "member_recruitment_open", nullable = false)
     private Boolean memberRecruitmentOpen = true;  // 회원 모집 공개
@@ -76,15 +74,11 @@ public class ClubPolicy {
      */
     public void updateGeneralPolicy(
             Boolean autoJoinEnabled,
-            Boolean interclubRecruitmentOpen,
             Boolean memberRecruitmentOpen,
             String memberRecruitmentNote
     ) {
         if (autoJoinEnabled != null) {
             this.autoJoinEnabled = autoJoinEnabled;
-        }
-        if (interclubRecruitmentOpen != null) {
-            this.interclubRecruitmentOpen = interclubRecruitmentOpen;
         }
         if (memberRecruitmentOpen != null) {
             this.memberRecruitmentOpen = memberRecruitmentOpen;

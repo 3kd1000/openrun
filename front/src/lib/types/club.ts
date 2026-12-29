@@ -9,7 +9,6 @@ export interface Club {
   regionDepth2?: string | null;
   ownerUserId: number;
   autoJoinEnabled?: boolean | null;
-  interclubRecruitmentOpen?: boolean | null;
   memberRecruitmentOpen?: boolean | null;
   memberRecruitmentNote?: string | null;
   activitySummary?: string | null;
@@ -55,7 +54,6 @@ export interface UpdateClubRequest {
 
 export interface UpdateClubPolicyRequest {
   autoJoinEnabled: boolean;
-  interclubRecruitmentOpen: boolean;
   memberRecruitmentOpen: boolean;
   memberRecruitmentNote?: string | null;
 }

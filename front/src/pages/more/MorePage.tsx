@@ -18,14 +18,13 @@ import {
   EditIcon,
   FileTextIcon,
   LinkIcon,
-  MegaphoneIcon,
   ScaleIcon,
   ShieldIcon,
   UsersIcon,
   UserIcon,
   PhoneIcon,
-  CompassIcon,
 } from "../../components/common/Icons";
+import { ChevronDown as ChevronDownIcon } from "lucide-react";
 import { AppHeader } from "../../components/common/AppHeader";
 import { ClubSelector } from "../../components/ClubSelector";
 import { useClubSelectorState } from "../../hooks/useClubSelectorState";
@@ -38,6 +37,8 @@ const MorePage: React.FC = () => {
   const { isAuthReady, user: firebaseUser } = useAuth();
   const [user, setUser] = useState<UserProfile | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  // 약관·정책 3종은 기본으로 접어둔다
+  const [policyOpen, setPolicyOpen] = useState(false);
   const [oauthProviders, setOAuthProviders] = useState<OAuthProvider[]>([]);
   const {
     clubs: myClubs,
@@ -332,84 +333,92 @@ const MorePage: React.FC = () => {
           </div>
         )}
 
-        {/* 서비스 섹션 - 항상 표시 */}
+        {/* 알림 / 연동 / 약관·정책
+            예전에는 "서비스" 한 덩어리에 소개·가이드·알림·캘린더·약관 3종을 전부
+            쌓아 9줄이었다. 성격별로 묶고, 약관·정책 3종은 기본으로 접어둔다.
+            "서비스 소개"와 "시작 가이드"는 옛 UI 기준 설명이라 제거했다
+            (개편이 끝난 뒤 새로 쓴다). */}
+        {isLoggedIn && (
+          <div className="mb-5">
+            <div className="text-lg font-bold text-foreground mb-3">알림</div>
+            <div
+              className="flex items-center gap-3 p-3 bg-background border border-border rounded-md mb-2 transition-all cursor-pointer min-h-[52px] hover:bg-muted hover:border-primary hover:-translate-y-px"
+              onClick={() => navigate("/more/notification-settings")}
+            >
+              <span className="w-6 h-6 inline-flex items-center justify-center text-muted-foreground shrink-0">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+                  <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+                </svg>
+              </span>
+              <span className="flex-1 text-sm text-foreground no-underline font-medium">알림 설정</span>
+            </div>
+          </div>
+        )}
+
+        {isLoggedIn && (
+          <div className="mb-5">
+            <div className="text-lg font-bold text-foreground mb-3">연동</div>
+            <div
+              className="flex items-center gap-3 p-3 bg-background border border-border rounded-md mb-2 transition-all cursor-pointer min-h-[52px] hover:bg-muted hover:border-primary hover:-translate-y-px"
+              onClick={() => navigate("/more/calendar-settings")}
+            >
+              <span className="w-6 h-6 inline-flex items-center justify-center text-muted-foreground shrink-0">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
+                  <line x1="16" y1="2" x2="16" y2="6" />
+                  <line x1="8" y1="2" x2="8" y2="6" />
+                  <line x1="3" y1="10" x2="21" y2="10" />
+                </svg>
+              </span>
+              <span className="flex-1 text-sm text-foreground no-underline font-medium">외부 캘린더 연동</span>
+            </div>
+          </div>
+        )}
+
         <div className="mb-5">
-          <div className="text-lg font-bold text-foreground mb-3">서비스</div>
-          <div
-            className="flex items-center gap-3 p-3 bg-background border border-border rounded-md mb-2 transition-all cursor-pointer min-h-[52px] hover:bg-muted hover:border-primary hover:-translate-y-px"
-            onClick={() => navigate("/intro")}
+          <button
+            type="button"
+            onClick={() => setPolicyOpen((v) => !v)}
+            className="flex w-full items-center gap-1 bg-transparent border-none p-0 mb-3 cursor-pointer text-lg font-bold text-foreground"
           >
-            <span className="w-6 h-6 inline-flex items-center justify-center text-muted-foreground shrink-0">
-              <MegaphoneIcon size={20} />
-            </span>
-            <span className="flex-1 text-sm text-foreground no-underline font-medium">서비스 소개</span>
-          </div>
-          <div
-            className="flex items-center gap-3 p-3 bg-background border border-border rounded-md mb-2 transition-all cursor-pointer min-h-[52px] hover:bg-muted hover:border-primary hover:-translate-y-px"
-            onClick={() => navigate("/install-guide")}
-          >
-            <span className="w-6 h-6 inline-flex items-center justify-center text-muted-foreground shrink-0">
-              <CompassIcon size={20} />
-            </span>
-            <span className="flex-1 text-sm text-foreground no-underline font-medium">시작 가이드</span>
-          </div>
-          {isLoggedIn && (
+            약관·정책
+            <ChevronDownIcon
+              size={18}
+              className={policyOpen ? "rotate-180 transition-transform" : "transition-transform"}
+            />
+          </button>
+          {policyOpen && (
             <>
               <div
                 className="flex items-center gap-3 p-3 bg-background border border-border rounded-md mb-2 transition-all cursor-pointer min-h-[52px] hover:bg-muted hover:border-primary hover:-translate-y-px"
-                onClick={() => navigate("/more/notification-settings")}
+                onClick={() => navigate("/more/terms")}
               >
                 <span className="w-6 h-6 inline-flex items-center justify-center text-muted-foreground shrink-0">
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
-                    <path d="M13.73 21a2 2 0 0 1-3.46 0" />
-                  </svg>
+                  <FileTextIcon size={20} />
                 </span>
-                <span className="flex-1 text-sm text-foreground no-underline font-medium">알림 설정</span>
+                <span className="flex-1 text-sm text-foreground no-underline font-medium">이용약관</span>
               </div>
               <div
                 className="flex items-center gap-3 p-3 bg-background border border-border rounded-md mb-2 transition-all cursor-pointer min-h-[52px] hover:bg-muted hover:border-primary hover:-translate-y-px"
-                onClick={() => navigate("/more/calendar-settings")}
+                onClick={() => navigate("/more/privacy")}
               >
                 <span className="w-6 h-6 inline-flex items-center justify-center text-muted-foreground shrink-0">
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
-                    <line x1="16" y1="2" x2="16" y2="6" />
-                    <line x1="8" y1="2" x2="8" y2="6" />
-                    <line x1="3" y1="10" x2="21" y2="10" />
-                  </svg>
+                  <ShieldIcon size={20} />
                 </span>
-                <span className="flex-1 text-sm text-foreground no-underline font-medium">외부 캘린더 연동</span>
+                <span className="flex-1 text-sm text-foreground no-underline font-medium">개인정보처리방침</span>
+              </div>
+              <div
+                className="flex items-center gap-3 p-3 bg-background border border-border rounded-md mb-2 transition-all cursor-pointer min-h-[52px] hover:bg-muted hover:border-primary hover:-translate-y-px"
+                onClick={() => navigate("/more/license")}
+              >
+                <span className="w-6 h-6 inline-flex items-center justify-center text-muted-foreground shrink-0">
+                  <ScaleIcon size={20} />
+                </span>
+                <span className="flex-1 text-sm text-foreground no-underline font-medium">오픈소스 라이센스</span>
               </div>
             </>
           )}
-          <div
-            className="flex items-center gap-3 p-3 bg-background border border-border rounded-md mb-2 transition-all cursor-pointer min-h-[52px] hover:bg-muted hover:border-primary hover:-translate-y-px"
-            onClick={() => navigate("/more/terms")}
-          >
-            <span className="w-6 h-6 inline-flex items-center justify-center text-muted-foreground shrink-0">
-              <FileTextIcon size={20} />
-            </span>
-            <span className="flex-1 text-sm text-foreground no-underline font-medium">이용약관</span>
-          </div>
-          <div
-            className="flex items-center gap-3 p-3 bg-background border border-border rounded-md mb-2 transition-all cursor-pointer min-h-[52px] hover:bg-muted hover:border-primary hover:-translate-y-px"
-            onClick={() => navigate("/more/privacy")}
-          >
-            <span className="w-6 h-6 inline-flex items-center justify-center text-muted-foreground shrink-0">
-              <ShieldIcon size={20} />
-            </span>
-            <span className="flex-1 text-sm text-foreground no-underline font-medium">개인정보처리방침</span>
-          </div>
-          <div
-            className="flex items-center gap-3 p-3 bg-background border border-border rounded-md mb-2 transition-all cursor-pointer min-h-[52px] hover:bg-muted hover:border-primary hover:-translate-y-px"
-            onClick={() => navigate("/more/license")}
-          >
-            <span className="w-6 h-6 inline-flex items-center justify-center text-muted-foreground shrink-0">
-              <ScaleIcon size={20} />
-            </span>
-            <span className="flex-1 text-sm text-foreground no-underline font-medium">오픈소스 라이센스</span>
-          </div>
         </div>
 
         {/* 로그인/로그아웃 버튼 */}

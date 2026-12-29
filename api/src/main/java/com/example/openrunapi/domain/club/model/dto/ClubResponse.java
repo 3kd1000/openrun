@@ -19,7 +19,6 @@ public class ClubResponse {
 
     // 기본 정책 필드들 (Boolean 통일)
     private final Boolean autoJoinEnabled;
-    private final Boolean interclubRecruitmentOpen;
     private final Boolean memberRecruitmentOpen;
     private final String memberRecruitmentNote;
 
@@ -59,7 +58,6 @@ public class ClubResponse {
         // ClubPolicy에서 정책 정보 가져오기
         if (policy != null) {
             this.autoJoinEnabled = policy.getAutoJoinEnabled();
-            this.interclubRecruitmentOpen = policy.getInterclubRecruitmentOpen();
             this.memberRecruitmentOpen = policy.getMemberRecruitmentOpen();
             this.memberRecruitmentNote = policy.getMemberRecruitmentNote();
             this.awardEnabled = policy.getAwardEnabled();
@@ -71,7 +69,6 @@ public class ClubResponse {
         } else {
             // ClubPolicy가 없으면 기본값 사용
             this.autoJoinEnabled = false;
-            this.interclubRecruitmentOpen = false;
             this.memberRecruitmentOpen = true;
             this.memberRecruitmentNote = null;
             this.awardEnabled = true;

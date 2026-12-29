@@ -108,7 +108,6 @@ describe("clubService", () => {
 
       const request: UpdateClubPolicyRequest = {
         autoJoinEnabled: false,
-        interclubRecruitmentOpen: false,
         memberRecruitmentOpen: true,
       };
 
@@ -181,91 +180,6 @@ describe("clubService", () => {
         { note: "거절 사유" }
       );
       expect(result.status).toBe("REJECTED");
-    });
-  });
-
-  describe("게스트 모집", () => {
-    it("POST /clubs/:id/guest-recruit/:scheduleId/apply 호출하여 신청", async () => {
-      vi.mocked(axios.post).mockResolvedValueOnce({ data: mockExternalRequest });
-
-      const result = await clubService.applyGuestRecruit(1, 10);
-
-      expect(axios.post).toHaveBeenCalledWith("/clubs/1/guest-recruit/10/apply");
-      expect(result).toEqual(mockExternalRequest);
-    });
-
-    it("DELETE /clubs/:id/guest-recruit/:scheduleId/apply 호출하여 신청 취소", async () => {
-      const cancelledRequest = { ...mockExternalRequest, status: "CANCELLED" as const };
-      vi.mocked(axios.delete).mockResolvedValueOnce({ data: cancelledRequest });
-
-      const result = await clubService.cancelGuestRecruit(1, 10);
-
-      expect(axios.delete).toHaveBeenCalledWith("/clubs/1/guest-recruit/10/apply");
-      expect(result.status).toBe("CANCELLED");
-    });
-
-    it("GET /clubs/:id/guest-recruit/:scheduleId/my-request 호출하여 내 신청 조회", async () => {
-      vi.mocked(axios.get).mockResolvedValueOnce({ data: mockExternalRequest });
-
-      const result = await clubService.getMyGuestRecruitRequest(1, 10);
-
-      expect(axios.get).toHaveBeenCalledWith("/clubs/1/guest-recruit/10/my-request");
-      expect(result).toEqual(mockExternalRequest);
-    });
-
-    it("POST /clubs/:id/guest-recruit/:scheduleId/inquiry 호출하여 문의 생성", async () => {
-      const mockPost = { id: 1, content: "문의 내용" };
-      vi.mocked(axios.post).mockResolvedValueOnce({ data: mockPost });
-
-      const result = await clubService.createGuestRecruitInquiry(1, 10, "문의 내용");
-
-      expect(axios.post).toHaveBeenCalledWith("/clubs/1/guest-recruit/10/inquiry", {
-        content: "문의 내용",
-      });
-      expect(result).toEqual(mockPost);
-    });
-  });
-
-  describe("교류전 모집", () => {
-    it("POST /clubs/:id/interclub-recruit/:scheduleId/apply 호출하여 신청", async () => {
-      const interclubRequest = { ...mockExternalRequest, type: "INTERCLUB" as const };
-      vi.mocked(axios.post).mockResolvedValueOnce({ data: interclubRequest });
-
-      const result = await clubService.applyInterclubRecruit(1, 10);
-
-      expect(axios.post).toHaveBeenCalledWith("/clubs/1/interclub-recruit/10/apply");
-      expect(result.type).toBe("INTERCLUB");
-    });
-
-    it("DELETE /clubs/:id/interclub-recruit/:scheduleId/apply 호출하여 신청 취소", async () => {
-      const cancelledRequest = { ...mockExternalRequest, status: "CANCELLED" as const };
-      vi.mocked(axios.delete).mockResolvedValueOnce({ data: cancelledRequest });
-
-      const result = await clubService.cancelInterclubRecruit(1, 10);
-
-      expect(axios.delete).toHaveBeenCalledWith("/clubs/1/interclub-recruit/10/apply");
-      expect(result.status).toBe("CANCELLED");
-    });
-
-    it("GET /clubs/:id/interclub-recruit/:scheduleId/my-request 호출하여 내 신청 조회", async () => {
-      vi.mocked(axios.get).mockResolvedValueOnce({ data: mockExternalRequest });
-
-      const result = await clubService.getMyInterclubRecruitRequest(1, 10);
-
-      expect(axios.get).toHaveBeenCalledWith("/clubs/1/interclub-recruit/10/my-request");
-      expect(result).toEqual(mockExternalRequest);
-    });
-
-    it("POST /clubs/:id/interclub-recruit/:scheduleId/inquiry 호출하여 문의 생성", async () => {
-      const mockPost = { id: 1, content: "교류전 문의" };
-      vi.mocked(axios.post).mockResolvedValueOnce({ data: mockPost });
-
-      const result = await clubService.createInterclubRecruitInquiry(1, 10, "교류전 문의");
-
-      expect(axios.post).toHaveBeenCalledWith("/clubs/1/interclub-recruit/10/inquiry", {
-        content: "교류전 문의",
-      });
-      expect(result).toEqual(mockPost);
     });
   });
 

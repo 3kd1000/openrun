@@ -29,10 +29,6 @@ public class ScheduleAuditSnapshot {
     private MatchType matchType;
     private Boolean isDrawValid;
     private Boolean pinned;
-    private Boolean guestRecruitOpen;
-    private String guestRecruitNote;
-    private Boolean interclubRecruitOpen;
-    private String interclubRecruitNote;
     private Integer durationMinutes;
 
     public static ScheduleAuditSnapshot from(Schedule schedule) {
@@ -54,10 +50,6 @@ public class ScheduleAuditSnapshot {
                 .matchType(schedule.getMatchType())
                 .isDrawValid(schedule.getIsDrawValid())
                 .pinned(schedule.getPinned())
-                .guestRecruitOpen(schedule.getGuestRecruitOpen())
-                .guestRecruitNote(schedule.getGuestRecruitNote())
-                .interclubRecruitOpen(schedule.getInterclubRecruitOpen())
-                .interclubRecruitNote(schedule.getInterclubRecruitNote())
                 .durationMinutes(schedule.getDurationMinutes())
                 .build();
     }

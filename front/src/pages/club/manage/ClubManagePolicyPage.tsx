@@ -4,7 +4,6 @@ import axiosInstance from "../../../services/api/axiosInstance";
 import { clubService } from "../../../services/clubService";
 import type { Club, UpdateClubPolicyRequest } from "../../../types/club";
 import { ArrowLeftIcon } from "../../../components/common/Icons";
-import { FEATURE_FLAGS } from "../../../config/featureFlags";
 import { useToast } from "../../../contexts/ToastContext";
 
 const ClubManagePolicyPage: React.FC = () => {
@@ -14,7 +13,6 @@ const ClubManagePolicyPage: React.FC = () => {
 
   const [policy, setPolicy] = useState<UpdateClubPolicyRequest>({
     autoJoinEnabled: false,
-    interclubRecruitmentOpen: false,
     memberRecruitmentOpen: true,
     memberRecruitmentNote: "",
   });
@@ -30,7 +28,6 @@ const ClubManagePolicyPage: React.FC = () => {
         const res = await axiosInstance.get<Club>(`/clubs/${clubId}`);
         setPolicy({
           autoJoinEnabled: res.data.autoJoinEnabled ?? false,
-          interclubRecruitmentOpen: res.data.interclubRecruitmentOpen ?? false,
           memberRecruitmentOpen: res.data.memberRecruitmentOpen ?? true,
           memberRecruitmentNote: res.data.memberRecruitmentNote ?? "",
         });
@@ -126,40 +123,6 @@ const ClubManagePolicyPage: React.FC = () => {
           </button>
         </div>
 
-        {FEATURE_FLAGS.INTERCLUB_ENABLED && (
-          <>
-            <div className="h-px bg-border my-4" />
-
-            {/* 교류전 모집 */}
-            <div className="flex items-center justify-between py-2">
-              <div className="flex flex-col gap-1 flex-1 min-w-0">
-                <span className="text-sm font-semibold text-gray-900">교류전 모집</span>
-                <span className="text-xs text-gray-400 leading-snug">활성화 시 다른 클럽에서 교류전 신청 가능</span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setPolicy((p) => ({ ...p, interclubRecruitmentOpen: !p.interclubRecruitmentOpen }))}
-                disabled={saving}
-                aria-label="교류전 모집 토글"
-                className={[
-                  "relative w-[52px] h-8 rounded-full border-none cursor-pointer transition-colors duration-300 flex-shrink-0 ml-3",
-                  "focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2",
-                  "disabled:opacity-50 disabled:cursor-not-allowed",
-                  policy.interclubRecruitmentOpen
-                    ? "bg-gradient-to-br from-[#4CAF50] to-[#45a049]"
-                    : "bg-gray-300 hover:bg-gray-400",
-                ].join(" ")}
-              >
-                <span
-                  className={[
-                    "absolute top-0.5 left-0.5 w-7 h-7 bg-white rounded-full shadow-md transition-transform duration-300",
-                    policy.interclubRecruitmentOpen ? "translate-x-5" : "translate-x-0",
-                  ].join(" ")}
-                />
-              </button>
-            </div>
-          </>
-        )}
 
         <div className="h-px bg-border my-4" />
 

@@ -36,7 +36,6 @@ export interface Club {
     ownerUserId: number;
     // 기본 정책 필드 (Boolean 통일)
     autoJoinEnabled?: boolean | null;
-    interclubRecruitmentOpen?: boolean | null;
     memberRecruitmentOpen?: boolean | null;
     memberRecruitmentNote?: string | null;
     activitySummary?: string | null;
@@ -86,7 +85,6 @@ export interface UpdateClubRequest {
 
 export interface UpdateClubPolicyRequest {
     autoJoinEnabled: boolean;
-    interclubRecruitmentOpen: boolean;
     memberRecruitmentOpen: boolean;
     memberRecruitmentNote?: string | null;
 }
