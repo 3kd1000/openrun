@@ -87,6 +87,12 @@ export default defineConfig({
   },
   server: {
     host: true, // 모든 네트워크 인터페이스에서 접근 허용
+    // 포트를 고정한다. 자동 증가(5174, 5175...)를 허용하면 origin이 바뀌어
+    // Google OAuth의 Authorized JavaScript origins(http://localhost:5173만 등록)에
+    // 걸려 로그인이 실패하고, Firebase가 origin별로 보관하던 세션도 사라진다.
+    // 포트가 점유됐으면 조용히 넘어가지 말고 즉시 실패하게 둔다.
+    port: 5173,
+    strictPort: true,
     allowedHosts: [
       "front.openrun.app", // Cloudflare Tunnel을 통해 접근할 도메인
     ],
