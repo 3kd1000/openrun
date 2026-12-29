@@ -1,4 +1,4 @@
-import React, { type RefObject } from "react";
+import React, { useMemo, type RefObject } from "react";
 import type { Schedule, MyParticipationInfo, MyExternalRequestInfo } from "../../../types/schedule";
 import { StarIcon } from "../../../components/common/Icons";
 import { isNotEmpty } from "../../../utils/isEmpty";
@@ -21,7 +21,6 @@ interface ScheduleListViewProps {
   myParticipations: Set<number>;
   scheduleMode: ScheduleMode;
   todayScheduleRef: RefObject<HTMLDivElement | null>;
-  firstFutureIndex?: number; // 첫 번째 미래 일정의 인덱스 (스크롤 타겟)
   onScheduleClick: (schedule: Schedule) => void;
   onDrawViewClick: (e: React.MouseEvent, schedule: Schedule) => void;
   // Infinite Scroll props
@@ -52,7 +51,6 @@ const ScheduleListView: React.FC<ScheduleListViewProps> = ({
   myParticipations,
   scheduleMode,
   todayScheduleRef,
-  firstFutureIndex = 0,
   onScheduleClick,
   onDrawViewClick,
   topSentinelRef,
@@ -62,6 +60,18 @@ const ScheduleListView: React.FC<ScheduleListViewProps> = ({
   hasMorePast = false,
   hasMoreFuture = false,
 }) => {
+  // 스크롤이 처음 멈출 자리 = 지금 이후의 첫 일정.
+  // 예전에는 바깥에서 "최초 조회의 PAST 개수" 를 받아 썼는데, 과거를 더 불러오면
+  // 앞쪽이 늘어나 인덱스가 어긋났고 정원 필터가 걸려도 어긋났다.
+  // 보여줄 목록에서 직접 찾으면 어느 경우에도 맞는다.
+  const firstFutureIndex = useMemo(() => {
+    const now = Date.now();
+    const i = displaySchedules.findIndex(
+      (it) => new Date(it.schedule.scheduledAt).getTime() >= now
+    );
+    return i === -1 ? Math.max(displaySchedules.length - 1, 0) : i;
+  }, [displaySchedules]);
+
   return (
     <div className="space-y-3">
       {/* 상단 센티넬 (과거 일정 로드 트리거) */}
@@ -78,7 +88,6 @@ const ScheduleListView: React.FC<ScheduleListViewProps> = ({
       {displaySchedules.map((item, index) => {
         const schedule = item.schedule;
         const isPast = new Date(schedule.scheduledAt) < new Date();
-        // firstFutureIndex 기반으로 스크롤 타겟 결정 (초기 로딩 시 PAST 응답 길이로 계산됨)
         const isScrollTarget = index === firstFutureIndex;
         const isParticipating = myParticipations.has(schedule.id);
         const hasInvalidDraw = schedule.drawType && !schedule.isDrawValid;

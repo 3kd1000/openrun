@@ -40,24 +40,26 @@ type CapacityFilter = "all" | "available" | "full" | "participated";
 
 // 정원 필터 스타일 매핑
 const capacityFilterStyles: Record<CapacityFilter, { base: string; active: string; label: string }> = {
+  // 안 고른 상태는 전부 같은 옅은 바탕이라 "지금 뭐가 켜져 있나" 가 한눈에 보인다.
+  // 색은 고른 순간에만 의미를 갖는다: 마감은 붉게, 신청완료는 주색.
   all: {
-    base: "bg-slate-100 border-slate-300 text-slate-700 hover:bg-slate-200",
-    active: "bg-slate-700 text-white border-slate-700",
+    base: "bg-muted border-border text-foreground hover:bg-accent",
+    active: "bg-secondary text-white border-secondary",
     label: "전체",
   },
   available: {
-    base: "bg-white border-gray-300 text-gray-600 hover:bg-gray-50",
-    active: "bg-white text-gray-900 border-gray-800 shadow-sm",
+    base: "bg-muted border-border text-foreground hover:bg-accent",
+    active: "bg-foreground text-white border-foreground",
     label: "신청 가능",
   },
   full: {
-    base: "bg-rose-50 border-rose-300 text-rose-600 hover:bg-rose-100",
-    active: "bg-rose-500 text-white border-rose-600",
+    base: "bg-muted border-border text-foreground hover:bg-accent",
+    active: "bg-rose-500 text-white border-rose-500",
     label: "마감/초과",
   },
   participated: {
-    base: "bg-emerald-50 border-emerald-300 text-emerald-700 hover:bg-emerald-100",
-    active: "bg-emerald-500 text-white border-emerald-600",
+    base: "bg-muted border-border text-foreground hover:bg-accent",
+    active: "bg-primary text-white border-primary",
     label: "신청완료",
   },
 };
@@ -141,7 +143,6 @@ const ScheduleListPage: React.FC = () => {
     const seen = new Set<number>();
     return items.filter((it) => (seen.has(it.id) ? false : (seen.add(it.id), true)));
   };
-  const [firstFutureIndex, setFirstFutureIndex] = useState<number>(0);
 
   const openScheduleIdFromState = useMemo(() => {
     const state = location.state as { openScheduleId?: number | string } | null;
@@ -220,7 +221,6 @@ const ScheduleListPage: React.FC = () => {
 
       const combinedSchedules = [...pastResponse.content, ...futureResponse.content];
       setSchedules(combinedSchedules);
-      setFirstFutureIndex(pastResponse.content.length);
       setPastCursor(pastResponse.nextCursor);
       setFutureCursor(futureResponse.nextCursor);
       setPastCursorId(pastResponse.nextCursorId ?? null);
@@ -571,7 +571,7 @@ const ScheduleListPage: React.FC = () => {
 
       return () => timers.forEach(clearTimeout);
     }
-  }, [viewMode, schedules.length, personalSchedules.length, filterDate, location.pathname, firstFutureIndex]);
+  }, [viewMode, schedules.length, personalSchedules.length, filterDate, location.pathname]);
 
   // --- 핸들러 ---
 
@@ -620,32 +620,17 @@ const ScheduleListPage: React.FC = () => {
     }
   };
 
-  const handleModeChange = (mode: string) => {
-    if (mode === "club" && !hasClub) {
-      setToastMessage("가입한 클럽이 없습니다. 먼저 클럽에 가입해주세요.");
-      return;
-    }
-    const newMode = mode as ScheduleMode;
-    setScheduleMode(newMode);
-    setFilterDate(null);
-    navigate(newMode === "club" ? "/schedules/club" : "/schedules/my", { replace: true });
-  };
-
   const handleViewModeChange = (mode: string) => {
     const newMode = mode as ViewMode;
     setViewMode(newMode);
+    setFilterDate(null);
     if (newMode === "calendar") {
-      setFilterDate(null);
       window.scrollTo({ top: 0, behavior: "smooth" });
-    } else if (newMode === "list") {
-      // 캘린더에서 다른 월을 보고 있었을 수 있으므로 오늘 기준으로 재조회
-      setFilterDate(null);
-      if (scheduleMode === "club") {
-        loadClubSchedules();
-      } else {
-        loadPersonalSchedules();
-      }
     }
+    // 리스트로 갈 때 다시 불러오지 않는다. 캘린더와 리스트가 같은 schedules 를
+    // 보고 있어서 받아올 게 없는데도 setLoading(true) 를 거쳐 목록 전체가
+    // 다시 그려졌다. 캘린더로 갈 때는 안 그래서 한쪽만 깜빡였다.
+    // 캘린더에서 다른 달을 봤다면 그 달치가 이미 schedules 에 합쳐져 있다.
   };
 
   // 정원 상태 계산 헬퍼 함수
@@ -734,45 +719,22 @@ const ScheduleListPage: React.FC = () => {
     <div className="mx-auto w-full max-w-3xl">
       {/* Sticky Header */}
       <div className="sticky top-[48px] max-[768px]:top-[42px] max-[425px]:top-[40px] max-[359px]:top-[36px] z-[99] bg-background px-4 pb-3 pt-2 shadow-sm">
-        {/* 모드 탭: 클럽일정 / 개인일정 */}
-        <Tabs value={scheduleMode} onValueChange={handleModeChange} className="mb-3">
-          <TabsList className="w-full">
-            <TabsTrigger value="club" className="flex-1" disabled={!hasClub}>
-              클럽일정
-            </TabsTrigger>
-            <TabsTrigger value="personal" className="flex-1">
-              개인일정
-            </TabsTrigger>
-          </TabsList>
-        </Tabs>
+        {/* 클럽일정만 쓴다. 개인일정 탭은 화면에서 뺐다(코드 경로는 /schedules/my 로 남겨둠). */}
 
-        {/* 뷰 토글 + 액션 버튼 */}
-        <div className="flex gap-2 flex-wrap">
-          <Tabs value={viewMode} onValueChange={handleViewModeChange} className="flex-[2]">
-            <TabsList className="w-full">
-              <TabsTrigger value="calendar" className="flex-1 gap-1">
-                <Calendar size={16} />
-                <span className="text-xs sm:text-sm">캘린더</span>
-              </TabsTrigger>
-              <TabsTrigger value="list" className="flex-1 gap-1">
-                <List size={16} />
-                <span className="text-xs sm:text-sm">리스트</span>
-              </TabsTrigger>
-            </TabsList>
-          </Tabs>
-
+        {/* 액션 줄. 둘 다 모달/화면 전환을 일으키는 같은 성격이라 나란히 둔다.
+            보기 전환(캘린더/리스트)은 아래 내용의 생김새를 바꾸는 것이라
+            성격이 달라서, 여기가 아니라 내용 바로 위로 내려보냈다. */}
+        <div className="grid grid-cols-2 gap-2">
           {scheduleMode === "club" && (
             <>
               <Button
-                size="sm"
-                className="flex-1 bg-emerald-500 hover:bg-emerald-600 text-white"
+                className="h-10 w-full bg-primary hover:bg-primary/90 text-white"
                 onClick={() => setShowJoinModal(true)}
               >
                 빠른 신청
               </Button>
               <Button
-                size="sm"
-                className="flex-1 bg-slate-700 hover:bg-slate-800 text-white"
+                className="h-10 w-full bg-secondary hover:bg-secondary/90 text-white"
                 onClick={() => {
                   const dateStr = selectedDate ? format(selectedDate, "yyyy-MM-dd") : "";
                   const params = new URLSearchParams();
@@ -808,7 +770,7 @@ const ScheduleListPage: React.FC = () => {
 
           {/* 정원 필터 (클럽일정 모드만) */}
           {scheduleMode === "club" && (
-            <div className="flex gap-1.5">
+            <div className="grid grid-cols-4 gap-1.5">
               {(["all", "available", "full", "participated"] as CapacityFilter[]).map((filter) => {
                 const isActive = capacityFilter === filter;
                 const styles = capacityFilterStyles[filter];
@@ -816,9 +778,8 @@ const ScheduleListPage: React.FC = () => {
                   <Button
                     key={filter}
                     variant="outline"
-                    size="sm"
                     className={cn(
-                      "flex-1 min-w-0 border text-xs",
+                      "h-10 w-full min-w-0 border px-1",
                       isActive ? styles.active : styles.base
                     )}
                     onClick={() => setCapacityFilter(filter)}
@@ -834,6 +795,22 @@ const ScheduleListPage: React.FC = () => {
 
       {/* 콘텐츠 영역 */}
       <div className="px-4 pt-3 pb-4">
+        {/* 보기 전환. 자기가 바꾸는 화면 바로 위에 붙여둔다. */}
+        <div className="mb-2 flex justify-end">
+          <Tabs value={viewMode} onValueChange={handleViewModeChange}>
+            <TabsList className="h-10">
+              <TabsTrigger value="calendar" className="gap-1.5 px-4">
+                <Calendar size={16} />
+                캘린더
+              </TabsTrigger>
+              <TabsTrigger value="list" className="gap-1.5 px-4">
+                <List size={16} />
+                리스트
+              </TabsTrigger>
+            </TabsList>
+          </Tabs>
+        </div>
+
         {viewMode === "calendar" ? (
           <ScheduleCalendarView
             schedules={calendarSchedules}
@@ -856,7 +833,6 @@ const ScheduleListPage: React.FC = () => {
             myParticipations={myParticipations}
             scheduleMode={scheduleMode}
             todayScheduleRef={todayScheduleRef}
-            firstFutureIndex={firstFutureIndex}
             onScheduleClick={handleScheduleClick}
             onDrawViewClick={handleDrawViewClick}
             topSentinelRef={topSentinelRef}
