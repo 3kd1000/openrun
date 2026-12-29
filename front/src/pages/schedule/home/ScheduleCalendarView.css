@@ -54,13 +54,12 @@
 
 .calendar-view .react-calendar__navigation {
   display: flex;
-  height: 36px;
+  height: 48px;
   margin-bottom: var(--space-xs);
-  align-items: center;
+  align-items: stretch;
 }
 
 .calendar-view .react-calendar__navigation button {
-  min-width: 32px;
   background: none;
   font-size: var(--font-size-base);
   font-weight: var(--font-weight-semibold);
@@ -71,6 +70,26 @@
   border-radius: var(--radius-m);
   white-space: nowrap;
   padding: var(--space-xs);
+}
+
+/* 이전/다음 달 버튼은 화살표 글자만큼만 작아서 누르기 어려웠다.
+   글자는 그대로 두고 버튼이 양옆 빈 공간을 전부 차지하게 해,
+   화살표 근처 아무 데나 눌러도 달이 넘어가게 한다. */
+.calendar-view .react-calendar__navigation__prev-button,
+.calendar-view .react-calendar__navigation__next-button {
+  flex: 1 1 0;
+  min-width: 48px;
+  font-size: var(--font-size-l);
+}
+
+.calendar-view .react-calendar__navigation__prev-button {
+  text-align: left;
+  padding-left: var(--space-m);
+}
+
+.calendar-view .react-calendar__navigation__next-button {
+  text-align: right;
+  padding-right: var(--space-m);
 }
 
 .calendar-view .react-calendar__navigation button:hover:not(:disabled) {
@@ -87,10 +106,12 @@
   display: none;
 }
 
+/* 가운데 "2026년 12월" 은 글자폭만 차지한다. 나머지 좌우는 전부 이동 버튼이다. */
 .calendar-view .react-calendar__navigation__label {
+  flex: 0 0 auto;
   font-size: var(--font-size-base);
   font-weight: var(--font-weight-semibold);
-  padding: var(--space-xs);
+  padding: var(--space-xs) var(--space-s);
 }
 
 /* ========== 달력 요일 헤더 ========== */

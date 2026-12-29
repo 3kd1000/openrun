@@ -6,7 +6,23 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: system-ui, Avenir, Helvetica, Arial, sans-serif;
+  --font-sans: 'NanumSquareRound', system-ui, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+
+  /* 글자 크기를 한 단계씩 키운다.
+     화면 대부분이 Tailwind 의 text-xs / text-sm 유틸을 쓰기 때문에,
+     여기 한 곳만 올리면 앱 전체가 같이 커진다. 괄호 안이 Tailwind 기본값. */
+  --text-xs: 0.8125rem;              /* 13px (12) */
+  --text-xs--line-height: 1.125rem;
+  --text-sm: 0.9375rem;              /* 15px (14) */
+  --text-sm--line-height: 1.375rem;
+  --text-base: 1.0625rem;            /* 17px (16) */
+  --text-base--line-height: 1.625rem;
+  --text-lg: 1.1875rem;              /* 19px (18) */
+  --text-lg--line-height: 1.75rem;
+  --text-xl: 1.375rem;               /* 22px (20) */
+  --text-xl--line-height: 1.875rem;
+  --text-2xl: 1.625rem;              /* 26px (24) */
+  --text-2xl--line-height: 2.125rem;
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -45,10 +61,10 @@
   --radius-4xl: calc(var(--radius) + 16px);
 
   /* OpenRun Custom Colors */
-  --color-emerald: #059669;
-  --color-emerald-dark: #047857;
-  --color-emerald-light: #d1fae5;
-  --color-emerald-bg: #ecfdf5;
+  --color-emerald: #0B976D;
+  --color-emerald-dark: #24805F;
+  --color-emerald-light: #DCF0E7;
+  --color-emerald-bg: #F2F9F6;
   --color-charcoal: #334155;
   --color-charcoal-light: #475569;
   --color-charcoal-dark: #1e293b;
@@ -71,39 +87,46 @@
 }
 
 :root {
-  --radius: 0.625rem;
-  /* Emerald Primary Theme */
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0.014 285.823);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0.014 285.823);
+  /* 모서리를 둥글게. tokens/effects.css 의 --radius-* 와 보조를 맞춘다. */
+  --radius: 1rem;
+
+  /* 팔레트 B — 연한 민트 바탕.
+     흰 바탕 대신 바탕에 초록 기운을 아주 살짝 섞어, 흰 카드가 떠 보이게 한다.
+     주색은 기존 에메랄드(#059669)보다 채도를 낮춰 눈이 덜 피곤하다. */
+  --background: oklch(1 0 0);                      /* 흰 바탕.
+     민트 바탕도 시도해봤지만, 코드 곳곳에 bg-white 가 155군데 박혀 있어
+     어떤 화면은 민트, 어떤 화면은 흰색으로 얼룩졌다. 바탕은 흰색 하나로 두고
+     초록은 칩·선택상태·강조면에서만 쓴다. */
+  --foreground: oklch(0.283 0.021 170.751);        /* #1F2D28 */
+  --card: oklch(1 0 0);                            /* #FFFFFF */
+  --card-foreground: oklch(0.283 0.021 170.751);
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0.014 285.823);
-  --primary: oklch(0.596 0.145 163.225);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.372 0.039 257.298);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.97 0.005 257.287);
-  --muted-foreground: oklch(0.556 0.02 257.287);
-  --accent: oklch(0.97 0.005 257.287);
-  --accent-foreground: oklch(0.391 0.027 257.287);
+  --popover-foreground: oklch(0.283 0.021 170.751);
+  --primary: oklch(0.600 0.125 164.500);           /* #0B976D 주색. 칩/버튼이 바탕에서 확실히 떠야 해서 채도를 올렸다. */
+  --primary-foreground: oklch(1 0 0);
+  --secondary: oklch(0.392 0.048 253.453);         /* #33475F 뱃지/보조 */
+  --secondary-foreground: oklch(1 0 0);
+  --muted: oklch(0.944 0.015 164.721);             /* #E4F0EA */
+  --muted-foreground: oklch(0.545 0.035 167.000);  /* #5D776C 보조 글자도 읽히게 한 단계 진하게 */
+  --accent: oklch(0.930 0.032 167.000);            /* #D5EFE3 */
+  --accent-foreground: oklch(0.476 0.082 166.204); /* #246B52 */
   --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0.005 257.287);
-  --input: oklch(0.922 0.005 257.287);
-  --ring: oklch(0.596 0.145 163.225);
-  --chart-1: oklch(0.596 0.145 163.225);
+  --border: oklch(0.878 0.030 164.500);            /* #C6DDD2 테두리가 보여야 입력칸이 입력칸으로 보인다. */
+  --input: oklch(0.858 0.034 164.500);             /* #BDD8CB */
+  --ring: oklch(0.600 0.125 164.500);
+  --chart-1: oklch(0.600 0.125 164.500);
   --chart-2: oklch(0.6 0.118 184.704);
   --chart-3: oklch(0.398 0.07 227.392);
   --chart-4: oklch(0.828 0.189 84.429);
   --chart-5: oklch(0.769 0.188 70.08);
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0.014 285.823);
-  --sidebar-primary: oklch(0.596 0.145 163.225);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0.005 257.287);
-  --sidebar-accent-foreground: oklch(0.391 0.027 257.287);
-  --sidebar-border: oklch(0.922 0.005 257.287);
-  --sidebar-ring: oklch(0.596 0.145 163.225);
+  --sidebar: oklch(1 0 0);
+  --sidebar-foreground: oklch(0.283 0.021 170.751);
+  --sidebar-primary: oklch(0.600 0.125 164.500);
+  --sidebar-primary-foreground: oklch(1 0 0);
+  --sidebar-accent: oklch(0.930 0.032 167.000);
+  --sidebar-accent-foreground: oklch(0.476 0.082 166.204);
+  --sidebar-border: oklch(0.878 0.030 164.500);
+  --sidebar-ring: oklch(0.600 0.125 164.500);
 }
 
 @layer base {

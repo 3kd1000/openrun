@@ -2,6 +2,7 @@
 /* 모든 토큰과 공통 스타일을 import하는 통합 파일 */
 
 /* 1. Tokens (순서 중요: 다른 파일들이 이 변수를 사용) */
+@import './tokens/fonts.css';
 @import './tokens/colors.css';
 @import './tokens/spacing.css';
 @import './tokens/typography.css';

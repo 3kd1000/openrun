@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { BookOpen } from "lucide-react";
 import { AppHeader } from "../../../components/common/AppHeader";
 import { scheduleService } from "../../../services/scheduleService";
 import type { CreateScheduleRequest } from "../../../types/schedule";
@@ -9,8 +8,6 @@ import ScheduleFormSection, {
   type ScheduleFormData,
 } from "../edit/ScheduleFormSection";
 import { getOpenRunSession } from "../../../utils/openrunSession";
-import { getOpenRunUiSettings, setOpenRunUiSettings } from "../../../utils/openrunUiSettings";
-import ScheduleTypeWizard, { type WizardData } from "./ScheduleTypeWizard";
 
 export default function ScheduleCreatePage() {
   const navigate = useNavigate();
@@ -19,18 +16,10 @@ export default function ScheduleCreatePage() {
   const [error, setError] = useState("");
 
   const session = getOpenRunSession();
-  const currentUserId = session.userId ?? null;
 
   // URL query params에서 초기값 추출
   const clubIdParam = searchParams.get("clubId");
   const dateParam = searchParams.get("date");
-
-  const [showWizard, setShowWizard] = useState(() => {
-    return !getOpenRunUiSettings().scheduleWizardSeen;
-  });
-
-  // 위저드에서 받은 데이터
-  const [wizardData, setWizardData] = useState<WizardData | null>(null);
 
   const currentClubId = clubIdParam && clubIdParam !== "null"
     ? parseInt(clubIdParam)
@@ -38,25 +27,7 @@ export default function ScheduleCreatePage() {
     ? parseInt(session.currentClubId)
     : 0;
 
-  // initialData 생성: 위저드 데이터가 있으면 반영
   const buildInitialData = () => {
-    if (wizardData) {
-      return {
-        clubId: currentClubId,
-        scheduledAt: `${wizardData.selectedDate}T${wizardData.selectedTime}:00`,
-        durationMinutes: wizardData.durationMinutes,
-        courtName: wizardData.courtName,
-        maxCapacity: wizardData.maxCapacity,
-        numberOfCourts: wizardData.numberOfCourts,
-        cost: wizardData.cost,
-        description: wizardData.description,
-        matchType: wizardData.matchType,
-        reservedByUserId: undefined,
-        participationStartAt: null,
-      };
-    }
-
-    // 위저드 없이 진입한 경우 기본 데이터
     return {
       clubId: currentClubId,
       ...(dateParam ? { scheduledAt: `${dateParam}T06:00:00` } : {}),
@@ -121,28 +92,6 @@ export default function ScheduleCreatePage() {
     }
   };
 
-  if (showWizard) {
-    return (
-      <ScheduleTypeWizard
-        defaultDate={dateParam || undefined}
-        onComplete={(data, dontShowAgain) => {
-          setWizardData(data);
-          if (dontShowAgain) {
-            setOpenRunUiSettings({ scheduleWizardSeen: true });
-          }
-          setShowWizard(false);
-        }}
-        onSkip={(dontShowAgain) => {
-          if (dontShowAgain) {
-            setOpenRunUiSettings({ scheduleWizardSeen: true });
-          }
-          setShowWizard(false);
-        }}
-        onBack={handleGoBack}
-      />
-    );
-  }
-
   const initialData = buildInitialData();
 
   return (
@@ -150,32 +99,16 @@ export default function ScheduleCreatePage() {
       <AppHeader
         title="일정 등록"
         onBack={handleGoBack}
-        rightElement={
-          <button
-            type="button"
-            className="flex items-center gap-1 text-xs text-muted-foreground hover:text-primary transition-colors cursor-pointer"
-            onClick={() => {
-              setWizardData(null);
-              setShowWizard(true);
-            }}
-          >
-            <BookOpen size={14} />
-            가이드 보기
-          </button>
-        }
       />
 
       <ScheduleFormSection
-        key={`club-${wizardData ? "wizard" : "default"}`}
         mode="create"
-        currentUserId={currentUserId}
         initialData={initialData}
         onSubmit={handleSubmit}
         onCancel={handleGoBack}
         loading={loading}
         error={error}
         submitButtonText="생성"
-        highlightTemplateSave={!!wizardData}
       />
     </div>
   );

@@ -24,7 +24,6 @@ const ScheduleCreateModal: React.FC<Props> = ({
   const [error, setError] = useState("");
 
   const session = getOpenRunSession();
-  const currentUserId = session.userId ?? null;
 
   // ESC 키로 모달 닫기
   useEscapeKey(onClose);
@@ -115,7 +114,6 @@ const ScheduleCreateModal: React.FC<Props> = ({
 
         <ScheduleFormSection
           mode="create"
-          currentUserId={currentUserId}
           initialData={initialData}
           onSubmit={handleSubmit}
           onCancel={onClose}

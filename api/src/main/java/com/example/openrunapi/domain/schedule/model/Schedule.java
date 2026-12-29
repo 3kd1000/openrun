@@ -43,8 +43,11 @@ public class Schedule {
     @Column(name = "court_venue", length = 100, nullable = false)
     private String courtVenue;
 
-    /** 코트 번호. 숫자만이 아니라 A/B/C 도 있어 문자열이다 */
-    @Column(name = "court_no", length = 10)
+    /**
+     * 코트 번호. 숫자만이 아니라 A/B/C 도 있어 문자열이다.
+     * 같은 장소에서 코트를 여러 개 쓰면 쉼표로 이어붙인다: "1,6".
+     */
+    @Column(name = "court_no", length = 40)
     private String courtNo;
 
     /** 일정 제목. 비우면 표시명이 "장소 번호" 가 된다 */

@@ -3,16 +3,24 @@
 
 :root {
   /* Font Family */
-  --font-family-base: system-ui, Avenir, Helvetica, Arial, sans-serif;
+  /* 예전에는 라틴 폰트만 나열되어 있어 한글은 OS 가 알아서 골랐다.
+     안드로이드와 iOS 에서 서로 다른 글꼴로 보이던 원인이다. */
+  --font-family-base: 'NanumSquareRound', system-ui, -apple-system,
+    'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
 
-  /* Font Sizes - Mobile (작은 폰트로 정보 밀도 증가) */
-  --font-size-xs: 9px;
-  --font-size-s: 11px;
-  --font-size-m: 13px;
-  --font-size-base: 14px;
-  --font-size-l: 16px;
-  --font-size-xl: 18px;
-  --font-size-2xl: 22px;
+  /* 어워드 뱃지용 필기체. index.html 에서 구글 폰트로 불러온다. */
+  --font-family-hand: 'Gamja Flower', 'Nanum Pen Script', cursive;
+
+  /* Font Sizes - Mobile
+     한 단계씩 키웠다. 9px 는 작아서 읽기 어려웠고, 정보 밀도를 올리려던
+     의도였지만 실제로는 화면이 빽빽해 보이기만 했다. */
+  --font-size-xs: 11px;
+  --font-size-s: 12px;
+  --font-size-m: 14px;
+  --font-size-base: 15px;
+  --font-size-l: 17px;
+  --font-size-xl: 20px;
+  --font-size-2xl: 24px;
 
   /* Font Weights */
   --font-weight-normal: 400;
@@ -35,12 +43,12 @@
 /* Desktop font sizes (769px 이상 - breakpoints.css 기준) */
 @media (min-width: 769px) {
   :root {
-    --font-size-xs: 10px;
-    --font-size-s: 12px;
-    --font-size-m: 14px;
-    --font-size-base: 15px;
-    --font-size-l: 18px;
-    --font-size-xl: 20px;
-    --font-size-2xl: 24px;
+    --font-size-xs: 12px;
+    --font-size-s: 13px;
+    --font-size-m: 15px;
+    --font-size-base: 16px;
+    --font-size-l: 19px;
+    --font-size-xl: 22px;
+    --font-size-2xl: 26px;
   }
 }

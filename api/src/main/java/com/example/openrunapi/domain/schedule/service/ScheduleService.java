@@ -1369,13 +1369,22 @@ public class ScheduleService {
             usage = scheduleRepository.findVenueUsage(clubId, LocalDateTime.of(1970, 1, 1, 0, 0));
         }
 
-        Map<String, List<String>> nosByVenue = new HashMap<>();
+        // court_no 는 코트를 여러 개 쓴 일정에서 "1,6" 처럼 저장된다.
+        // 칩은 번호 하나가 하나여야 하므로 쪼개서 중복을 없앤다.
+        Map<String, Set<String>> nosByVenueSet = new HashMap<>();
         for (Object[] row : scheduleRepository.findCourtNosByClub(clubId)) {
             String venue = (String) row[0];
             String no = (String) row[1];
             if (venue == null || no == null) continue;
-            nosByVenue.computeIfAbsent(venue, k -> new ArrayList<>()).add(no);
+            for (String one : no.split(",")) {
+                String trimmed = one.trim();
+                if (!trimmed.isEmpty()) {
+                    nosByVenueSet.computeIfAbsent(venue, k -> new HashSet<>()).add(trimmed);
+                }
+            }
         }
+        Map<String, List<String>> nosByVenue = new HashMap<>();
+        nosByVenueSet.forEach((venue, set) -> nosByVenue.put(venue, new ArrayList<>(set)));
         // 숫자 번호를 숫자답게, 문자 번호는 그 뒤에 알파벳순으로 세운다.
         // 이렇게 하지 않으면 1, 10, 2 순서로 나와 칩이 어색해진다.
         nosByVenue.values().forEach(list -> list.sort(COURT_NO_ORDER));

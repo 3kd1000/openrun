@@ -41,15 +41,17 @@
   --color-text-muted: #888;
   --color-text-disabled: #adb5bd;
 
+  /* 팔레트 B(연한 민트)에 맞춰 중립색에도 초록 기운을 살짝 섞었다.
+     예전 값은 차가운 회색(#f8f9fa, #e9ecef)이라 민트 바탕 위에서 들떠 보였다. */
   --color-bg-primary: #ffffff;
-  --color-bg-secondary: #f8f9fa;
-  --color-bg-tertiary: #e9ecef;
-  --color-bg-hover: #e9ecef;
-  --color-bg-disabled: #f5f5f5;
+  --color-bg-secondary: #f2f9f6;
+  --color-bg-tertiary: #e4f0ea;
+  --color-bg-hover: #e4f0ea;
+  --color-bg-disabled: #eff5f2;
 
-  --color-border-primary: #ddd;
-  --color-border-secondary: #e0e0e0;
-  --color-border-tertiary: #dee2e6;
+  --color-border-primary: #d8e8e0;
+  --color-border-secondary: #d8e8e0;
+  --color-border-tertiary: #e2ede8;
   --color-border-focus: #007bff;
 
   /* Gradient Colors */
