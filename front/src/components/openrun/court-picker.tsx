@@ -30,6 +30,17 @@ import {
  * 끝난 단계는 접어서 요약만 남기되 자리는 지킨다.
  */
 
+/**
+ * 처음에 보여줄 장소 칩 수.
+ *
+ * 운영 클럽 1의 최근 1년 장소가 23종까지 늘었다. 전부 깔면 칩만 네 줄이다.
+ * 빈도를 보면 골드 128 · 펀펀 58 · 공세 54 · 기흥 11 · 왕배 9 · 신역 8 로
+ * 여섯 번째까지가 92.4% 이고, 7위부터는 2건 이하, 12위부터는 전부 1건짜리
+ * 일회성이다(수원올림픽공원, 남산 등). 그래서 6에서 끊고 나머지는 접는다.
+ * 5 로 끊으면 아직 쓰는 신역이 잘리고, 10 이면 1건짜리까지 올라온다.
+ */
+const VENUE_CHIP_LIMIT = 6;
+
 export type CourtStep = "venue" | "no";
 
 export interface CourtValue {
@@ -110,6 +121,11 @@ export default function CourtPicker({
       picked.includes(n) ? picked.filter((x) => x !== n) : [...picked, n]
     );
 
+  // 이력에 없는 장소를 직접 넣으면, 저장 전까지는 화면에서만 칩으로 들고 있는다.
+  // 번호 단계와 동작을 맞춘다: 타이핑 → "추가" → 칩으로 올라오고 선택된다.
+  const [extraVenues, setExtraVenues] = useState<string[]>([]);
+  const [draftVenue, setDraftVenue] = useState("");
+
   // 이력에 없는 번호를 직접 넣으면, 저장 전까지는 화면에서만 칩으로 들고 있는다.
   const [extraNos, setExtraNos] = useState<string[]>([]);
   const [draftNo, setDraftNo] = useState("");
@@ -124,6 +140,51 @@ export default function CourtPicker({
     () => [...numbers, ...extraNos.filter((n) => !numbers.includes(n))],
     [numbers, extraNos]
   );
+
+  // 수정 화면에서 들어온 장소가 추천 목록에 없을 수 있다(오래된 코트, 한 번만 쓴 곳).
+  // 그대로 두면 고른 값이 칩으로 보이지 않으므로 목록에 끼워 넣는다.
+  useEffect(() => {
+    const v = value.courtVenue;
+    if (!v) return;
+    setExtraVenues((prev) => (prev.includes(v) ? prev : [...prev, v]));
+  }, [value.courtVenue]);
+
+  const [venuesExpanded, setVenuesExpanded] = useState(false);
+
+  const suggestionNames = useMemo(() => venues.map((v) => v.venue), [venues]);
+
+  /** 직접 넣은 장소는 접기 대상이 아니다. 방금 만든 걸 숨기면 안 된다. */
+  const extras = useMemo(
+    () => extraVenues.filter((x) => !suggestionNames.includes(x)),
+    [extraVenues, suggestionNames]
+  );
+
+  const allVenues = useMemo(() => {
+    let shown = venuesExpanded
+      ? suggestionNames
+      : suggestionNames.slice(0, VENUE_CHIP_LIMIT);
+    // 고른 장소가 접힌 쪽에 있으면 칩이 사라져 버린다. 그때만 끌어올린다.
+    if (
+      value.courtVenue &&
+      suggestionNames.includes(value.courtVenue) &&
+      !shown.includes(value.courtVenue)
+    ) {
+      shown = [...shown, value.courtVenue];
+    }
+    return [...shown, ...extras];
+  }, [suggestionNames, extras, venuesExpanded, value.courtVenue]);
+
+  const hiddenVenueCount = venuesExpanded
+    ? 0
+    : Math.max(0, suggestionNames.length - VENUE_CHIP_LIMIT);
+
+  const addDraftVenue = () => {
+    const name = draftVenue.trim();
+    if (!name) return;
+    setExtraVenues((prev) => (prev.includes(name) ? prev : [...prev, name]));
+    setDraftVenue("");
+    pickVenue(name);
+  };
 
   const pickVenue = (venue: string) => {
     const next = venues.find((v) => v.venue === venue);
@@ -154,19 +215,37 @@ export default function CourtPicker({
           </div>
         ) : (
           <div className="flex flex-wrap justify-center gap-2">
-            {venues.map((v) => (
+            {allVenues.map((v) => (
               <button
-                key={v.venue}
+                key={v}
                 type="button"
-                onClick={() => pickVenue(v.venue)}
+                onClick={() => pickVenue(v)}
                 className={cn(
                   chip,
-                  value.courtVenue === v.venue ? chipPicked : chipIdle
+                  value.courtVenue === v ? chipPicked : chipIdle
                 )}
               >
-                {v.venue}
+                {v}
               </button>
             ))}
+            {hiddenVenueCount > 0 && (
+              <button
+                type="button"
+                onClick={() => setVenuesExpanded(true)}
+                className={cn(chip, chipIdle, "font-semibold text-muted-foreground")}
+              >
+                더보기 +{hiddenVenueCount}
+              </button>
+            )}
+            {venuesExpanded && suggestionNames.length > VENUE_CHIP_LIMIT && (
+              <button
+                type="button"
+                onClick={() => setVenuesExpanded(false)}
+                className={cn(chip, chipIdle, "font-semibold text-muted-foreground")}
+              >
+                접기
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setManualVenue((m) => !m)}
@@ -182,13 +261,30 @@ export default function CourtPicker({
         )}
 
         {manualVenue && (
-          <Input
-            autoFocus
-            value={value.courtVenue}
-            onChange={(e) => onChange({ ...value, courtVenue: e.target.value })}
-            placeholder="예: 올림픽공원"
-            className="mt-3 text-center"
-          />
+          <div className="mt-3 flex justify-center gap-2">
+            <Input
+              autoFocus
+              maxLength={50}
+              value={draftVenue}
+              onChange={(e) => setDraftVenue(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  addDraftVenue();
+                }
+              }}
+              placeholder="예: 올림픽공원"
+              className="max-w-44 text-center"
+            />
+            <button
+              type="button"
+              onClick={addDraftVenue}
+              disabled={!draftVenue.trim()}
+              className={cn(chip, draftVenue.trim() ? chipPicked : chipIdle)}
+            >
+              추가
+            </button>
+          </div>
         )}
 
         <StepDoneButton

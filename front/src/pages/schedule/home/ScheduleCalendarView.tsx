@@ -4,7 +4,7 @@ import { format, isSameDay, lastDayOfMonth, getDate } from "date-fns";
 import { cn } from "@/lib/utils";
 import type { Schedule } from "../../../types/schedule";
 import { holidayService, type Holiday } from "../../../services/holidayService";
-import { StarIcon, CheckIcon, AlertTriangleIcon } from "../../../components/common/Icons";
+import { CheckIcon, AlertTriangleIcon } from "../../../components/common/Icons";
 import "react-calendar/dist/Calendar.css";
 import "./ScheduleCalendarView.css";
 
@@ -270,11 +270,6 @@ const ScheduleCalendarView: React.FC<Props> = ({
                       .substring(0, maxCourtNameLength)}
                   </span>
                   <span className="hidden md:flex gap-0.5 items-center shrink-0 ml-auto">
-                    {schedule.pinned && (
-                      <span className="text-slate-600 inline-flex" title="강조">
-                        <StarIcon size={10} />
-                      </span>
-                    )}
                     {hasValidDraw && (
                       <span className="text-emerald-500 inline-flex">
                         <CheckIcon size={10} />

@@ -119,18 +119,6 @@ export const getSchedulesByCursor = async (
   return response.data;
 };
 
-export const updateSchedulePinned = async (
-  scheduleId: number,
-  pinned: boolean
-): Promise<Schedule> => {
-  const response = await axiosInstance.patch<Schedule>(
-    `/schedules/${scheduleId}/pinned`,
-    { pinned },
-    { params: { userId: getUserId() } }
-  );
-  return response.data;
-};
-
 /** 내 일정 조회 */
 export const getMySchedules = async (
   upcoming?: boolean

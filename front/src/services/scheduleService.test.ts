@@ -158,34 +158,6 @@ describe("scheduleService", () => {
     });
   });
 
-  describe("updateSchedulePinned", () => {
-    it("일정 PIN 설정", async () => {
-      const pinnedSchedule = { ...mockSchedule, pinned: true };
-      vi.mocked(axios.patch).mockResolvedValueOnce({ data: pinnedSchedule });
-
-      const result = await scheduleService.updateSchedulePinned(1, true);
-
-      expect(axios.patch).toHaveBeenCalledWith(
-        "/schedules/1/pinned",
-        { pinned: true }
-      );
-      expect(result.pinned).toBe(true);
-    });
-
-    it("일정 PIN 해제", async () => {
-      const unpinnedSchedule = { ...mockSchedule, pinned: false };
-      vi.mocked(axios.patch).mockResolvedValueOnce({ data: unpinnedSchedule });
-
-      const result = await scheduleService.updateSchedulePinned(1, false);
-
-      expect(axios.patch).toHaveBeenCalledWith(
-        "/schedules/1/pinned",
-        { pinned: false }
-      );
-      expect(result.pinned).toBe(false);
-    });
-  });
-
   describe("에러 처리", () => {
     it("API 에러 시 예외 발생", async () => {
       const error = new Error("Network Error");

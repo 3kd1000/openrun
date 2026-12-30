@@ -16,7 +16,6 @@ import com.example.openrunapi.domain.schedule.model.dto.CourtSuggestionResponse;
 import com.example.openrunapi.domain.schedule.model.dto.CreateScheduleRequest;
 import com.example.openrunapi.domain.schedule.model.dto.UpdateScheduleRequest;
 import com.example.openrunapi.domain.schedule.model.dto.ScheduleResponse;
-import com.example.openrunapi.domain.schedule.model.dto.UpdateSchedulePinnedRequest;
 import com.example.openrunapi.domain.schedule.model.dto.ScheduleCursorResponse;
 import com.example.openrunapi.domain.schedule.model.dto.CreatePublicScheduleRequest;
 import com.example.openrunapi.domain.schedule.model.dto.PublicScheduleResponse;
@@ -309,26 +308,6 @@ public class ScheduleService {
         });
 
         return new ScheduleResponse(schedule, clubRepository, userRepository);
-    }
-
-    /**
-     * 일정 pinned 업데이트 (운영진 이상)
-     */
-    @Transactional
-    public ScheduleResponse updatePinned(Long scheduleId, UpdateSchedulePinnedRequest request, Long userId) {
-        Schedule schedule = scheduleRepository.findById(scheduleId)
-                .orElseThrow(() -> new EntityNotFoundException("해당 ID의 일정을 찾을 수 없습니다: " + scheduleId));
-
-        if (userId == null) {
-            throw new AuthenticationRequiredException("로그인이 필요합니다.");
-        }
-        if (!permissionService.canManageSchedule(userId, schedule.getClubId())) {
-            throw new PermissionDeniedException("일정 고정(PIN) 권한이 없습니다. 운영진 이상만 가능합니다.");
-        }
-
-        boolean pinned = request != null && Boolean.TRUE.equals(request.getPinned());
-        schedule.updatePinned(pinned);
-        return new ScheduleResponse(schedule, clubRepository, userRepository, permissionService, userId);
     }
 
     /**

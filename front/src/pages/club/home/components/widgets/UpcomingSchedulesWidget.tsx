@@ -6,7 +6,6 @@ import {
   ChevronRightIcon,
   ChevronDownIcon,
   ChevronUpIcon,
-  StarIcon,
 } from "../../../../../components/common/Icons";
 import { logError } from "../../../../../utils/errorHandler";
 import { formatScheduleDateTime } from "../../../../../utils/dateUtils";
@@ -66,22 +65,14 @@ const UpcomingSchedulesWidget: React.FC<UpcomingSchedulesWidgetProps> = ({
       setIsLoading(true);
       const data = await scheduleService.getUpcomingSchedules(clubId);
       const now = new Date();
-      const upcoming = data.filter((s) => new Date(s.scheduledAt) >= now);
-      const pinned = upcoming
-        .filter((s) => s.pinned === true)
+      const upcoming = data
+        .filter((s) => new Date(s.scheduledAt) >= now)
         .sort(
           (a, b) =>
             new Date(a.scheduledAt).getTime() -
             new Date(b.scheduledAt).getTime()
         );
-      const unpinned = upcoming
-        .filter((s) => s.pinned !== true)
-        .sort(
-          (a, b) =>
-            new Date(a.scheduledAt).getTime() -
-            new Date(b.scheduledAt).getTime()
-        );
-      setSchedules([...pinned, ...unpinned].slice(0, maxItems));
+      setSchedules(upcoming.slice(0, maxItems));
     } catch (error: unknown) {
       logError("다가오는 일정 조회", error);
     } finally {
@@ -170,14 +161,6 @@ const UpcomingSchedulesWidget: React.FC<UpcomingSchedulesWidgetProps> = ({
                       )}
                     </span>
                     <span className="flex-1 flex items-center gap-0.5 text-muted-foreground whitespace-nowrap overflow-hidden text-ellipsis text-xs min-w-0">
-                      {schedule.pinned ? (
-                        <span
-                          className="inline-flex items-center justify-center mr-0.5 text-amber-500 align-middle shrink-0"
-                          title="강조"
-                        >
-                          <StarIcon size={12} />
-                        </span>
-                      ) : null}
                       <span className="overflow-hidden text-ellipsis shrink min-w-[40px]" title={schedule.courtName}>
                         {schedule.courtName}
                       </span>

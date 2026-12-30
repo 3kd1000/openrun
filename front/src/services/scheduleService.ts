@@ -97,15 +97,6 @@ export const scheduleService = {
     await axiosInstance.delete(`/schedules/${scheduleId}/draw`);
   },
 
-  // 일정 PIN 설정/해제 (운영진 이상)
-  updateSchedulePinned: async (
-    scheduleId: number,
-    pinned: boolean
-  ): Promise<Schedule> => {
-    const response = await axiosInstance.patch(`/schedules/${scheduleId}/pinned`, { pinned });
-    return response.data;
-  },
-
   /**
    * 커서 기반 페이지네이션 일정 조회 (Infinite Scroll용)
    * @param clubId 클럽 ID

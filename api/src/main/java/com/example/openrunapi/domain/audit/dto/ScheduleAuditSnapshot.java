@@ -28,7 +28,6 @@ public class ScheduleAuditSnapshot {
     private DrawType drawType;
     private MatchType matchType;
     private Boolean isDrawValid;
-    private Boolean pinned;
     private Integer durationMinutes;
 
     public static ScheduleAuditSnapshot from(Schedule schedule) {
@@ -49,7 +48,6 @@ public class ScheduleAuditSnapshot {
                 .drawType(schedule.getDrawType())
                 .matchType(schedule.getMatchType())
                 .isDrawValid(schedule.getIsDrawValid())
-                .pinned(schedule.getPinned())
                 .durationMinutes(schedule.getDurationMinutes())
                 .build();
     }

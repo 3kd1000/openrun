@@ -4,7 +4,6 @@ import { format } from "date-fns";
 import { ko } from "date-fns/locale";
 import {
   Link2,
-  Pin,
   Pencil,
 } from "lucide-react";
 import BackButton from "../../../components/common/BackButton";
@@ -184,25 +183,6 @@ export default function ScheduleDetailPage() {
       document.execCommand("copy");
       document.body.removeChild(textarea);
       showToast("링크가 복사되었습니다", "success");
-    }
-  };
-
-  // 핀 토글
-  const handleTogglePinned = async () => {
-    if (!schedule || !currentUserId) return;
-    try {
-      setLoading(true);
-      setError("");
-      const updated = await scheduleService.updateSchedulePinned(
-        schedule.id,
-        !schedule.pinned
-      );
-      setSchedule(updated);
-    } catch (err) {
-      console.error("PIN 설정 실패:", err);
-      setError("PIN 설정에 실패했습니다.");
-    } finally {
-      setLoading(false);
     }
   };
 
@@ -501,27 +481,6 @@ export default function ScheduleDetailPage() {
           링크복사
         </Button>
       </div>
-
-      {/* 관리자 토글 버튼 (클럽일정 + ADMIN 이상만) */}
-      {schedule.isScheduleAdmin && schedule.clubId !== null && (
-        <div className="mb-3 flex flex-wrap gap-1.5">
-          <Button
-            variant="outline"
-            size="sm"
-            className={cn(
-              "text-xs",
-              schedule.pinned
-                ? "border-slate-400 bg-slate-50 text-slate-700"
-                : "text-muted-foreground"
-            )}
-            onClick={handleTogglePinned}
-            disabled={loading}
-          >
-            <Pin size={14} className="mr-1" />
-            {schedule.pinned ? "고정 해제" : "일정 고정"}
-          </Button>
-        </div>
-      )}
 
       {/* 일정 정보 카드 */}
       <Card className="mb-3 gap-0 py-0">

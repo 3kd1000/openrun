@@ -89,10 +89,6 @@ public class Schedule {
     @Column(name = "draw_created_at")
     private LocalDateTime drawCreatedAt;
 
-    @Column(name = "pinned", nullable = false)
-    private Boolean pinned = false;
-
-
     @Column(name = "duration_minutes")
     private Integer durationMinutes = 120;
 
@@ -272,11 +268,6 @@ public class Schedule {
         this.isDrawValid = false;
         this.drawCreatedAt = null;
     }
-
-    public void updatePinned(boolean pinned) {
-        this.pinned = pinned;
-    }
-
 
     public void updatePublicFields(String courtAddress, String region) {
         this.courtAddress = courtAddress;

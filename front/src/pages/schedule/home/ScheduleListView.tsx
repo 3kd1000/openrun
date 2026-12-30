@@ -1,6 +1,5 @@
 import React, { useMemo, type RefObject } from "react";
 import type { Schedule, MyParticipationInfo, MyExternalRequestInfo } from "../../../types/schedule";
-import { StarIcon } from "../../../components/common/Icons";
 import { isNotEmpty } from "../../../utils/isEmpty";
 import { formatScheduleDateTime } from "../../../utils/dateUtils";
 import { Card, CardContent } from "@/components/ui/card";
@@ -126,11 +125,8 @@ const ScheduleListView: React.FC<ScheduleListViewProps> = ({
               onClick={() => onScheduleClick(schedule)}
             >
               <CardContent className="p-3">
-                {/* Row 1: 핀 아이콘 + 경기 유형 뱃지 + 코트명, 예약자명 */}
+                {/* Row 1: 경기 유형 뱃지 + 코트명, 예약자명 */}
                 <div className="text-sm mb-2 flex items-center flex-wrap gap-1">
-                  {schedule.pinned && (
-                    <StarIcon size={14} color="#334155" className="shrink-0" />
-                  )}
                   {schedule.matchType && schedule.matchType !== "NONE" && (
                     <Badge
                       className={cn(

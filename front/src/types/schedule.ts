@@ -19,7 +19,6 @@ export interface Schedule {
   scheduledAt: string; // ISO 8601 format
   durationMinutes?: number; // 소요시간(분), 기본값 120
   numberOfCourts?: number | null;
-  pinned?: boolean; // 공지성 고정 일정 (없으면 false로 간주)
   maxCapacity: number;
   currentParticipants: number;
   cost?: number;
