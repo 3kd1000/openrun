@@ -103,10 +103,24 @@ export const webauthnService = {
   },
 
   /**
-   * 이 기기에 패스키를 등록한다. 구글로 한 번 로그인한 상태에서만 가능하다.
+   * 패스키를 등록한다. 로그인한 상태에서만 가능하다.
    * 서버가 누구에게 등록할지는 토큰으로 판단하므로, 지금 로그인한 계정에 붙는다.
+   *
+   * @param crossDevice 다른 기기에 등록할지 여부.
+   *
+   *   끄면(기본) 지금 보고 있는 기기의 내장 인증기에만 등록한다.
+   *   켜면 브라우저가 "다른 기기 사용" 과 QR 을 띄워, 맥에서 아이폰에 패스키를
+   *   심을 수 있다.
+   *
+   *   처음에는 authenticatorAttachment 를 "platform" 으로 못박아 뒀는데, 그러면
+   *   지금 기기 말고는 등록할 길이 없다. 맥에서 등록한 패스키가 iCloud 키체인에
+   *   동기화되지 않은 경우(크롬 프로필에 저장된 경우 등) 아이폰에서 들어갈
+   *   방법이 사라진다. 그래서 선택할 수 있게 열어 둔다.
    */
-  async register(deviceName: string): Promise<WebAuthnCredentialResponse> {
+  async register(
+    deviceName: string,
+    crossDevice = false
+  ): Promise<WebAuthnCredentialResponse> {
     const challenge = (
       await api.post<WebAuthnChallengeResponse>("/webauthn/register/options")
     ).data;
@@ -125,7 +139,8 @@ export const webauthnService = {
           { type: "public-key", alg: -257 }, // RS256
         ],
         authenticatorSelection: {
-          authenticatorAttachment: "platform",
+          // 다른 기기에 등록할 때는 비워 둔다. 비워야 브라우저가 QR 을 띄운다.
+          ...(crossDevice ? {} : { authenticatorAttachment: "platform" as const }),
           userVerification: "required",
           // 로그인할 때 아이디를 묻지 않으려면 discoverable 이어야 한다.
           residentKey: "required",
