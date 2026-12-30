@@ -8,9 +8,6 @@
   --font-family-base: 'NanumSquareRound', system-ui, -apple-system,
     'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
 
-  /* 어워드 뱃지용 필기체. index.html 에서 구글 폰트로 불러온다. */
-  --font-family-hand: 'Gamja Flower', 'Nanum Pen Script', cursive;
-
   /* Font Sizes - Mobile
      한 단계씩 키웠다. 9px 는 작아서 읽기 어려웠고, 정보 밀도를 올리려던
      의도였지만 실제로는 화면이 빽빽해 보이기만 했다. */
