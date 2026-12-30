@@ -847,9 +847,9 @@ const ScoreboardPage: React.FC = () => {
                             completed && match.result === "TEAM_A_WIN" && "text-[var(--color-emerald-dark)] font-bold",
                             isDraw && "text-amber-800 font-bold"
                           )}>
-                            <UserNameWithBadge userId={match.teamAPlayer1Id} userName={match.teamAPlayer1Name} />
+                            {match.teamAPlayer1Name}
                             {match.teamAPlayer2Id && match.teamAPlayer2Name &&
-                              <> <UserNameWithBadge userId={match.teamAPlayer2Id} userName={match.teamAPlayer2Name} /></>}
+                              <> {match.teamAPlayer2Name}</>}
                           </span>
                           {completed &&
                             match.teamAScore !== undefined &&
@@ -880,9 +880,9 @@ const ScoreboardPage: React.FC = () => {
                             completed && match.result === "TEAM_B_WIN" && "text-[var(--color-emerald-dark)] font-bold",
                             isDraw && "text-amber-800 font-bold"
                           )}>
-                            <UserNameWithBadge userId={match.teamBPlayer1Id} userName={match.teamBPlayer1Name} />
+                            {match.teamBPlayer1Name}
                             {match.teamBPlayer2Id && match.teamBPlayer2Name &&
-                              <> <UserNameWithBadge userId={match.teamBPlayer2Id} userName={match.teamBPlayer2Name} /></>}
+                              <> {match.teamBPlayer2Name}</>}
                           </span>
                         </div>
                       </div>
