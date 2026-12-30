@@ -712,7 +712,7 @@ const ScheduleListPage: React.FC = () => {
   return (
     <div className="mx-auto w-full max-w-3xl">
       {/* Sticky Header */}
-      <div className="sticky top-[48px] max-[768px]:top-[42px] max-[425px]:top-[40px] max-[359px]:top-[36px] z-[99] bg-background px-4 pb-3 pt-2 shadow-sm">
+      <div className="sticky top-[var(--app-header-h,49px)] z-[99] bg-background px-4 pb-3 pt-3 shadow-sm">
         {/* 클럽일정만 쓴다. 개인일정 탭은 화면에서 뺐다(코드 경로는 /schedules/my 로 남겨둠). */}
 
         {/* 액션 + 보기 전환을 한 줄에.

@@ -10,6 +10,7 @@ import InquiryManagePage from "./pages/InquiryManagePage";
 import PushSendPage from "./pages/PushSendPage";
 import NotificationHistoryPage from "./pages/NotificationHistoryPage";
 import DmPage from "./pages/DmPage";
+import SecurityPage from "./pages/SecurityPage";
 import ClubManagePage from "./pages/ClubManagePage";
 import LoginPage from "./pages/LoginPage";
 
@@ -38,6 +39,7 @@ function App() {
           <Route path="push-send" element={<PushSendPage />} />
           <Route path="notification-history" element={<NotificationHistoryPage />} />
           <Route path="dm" element={<DmPage />} />
+          <Route path="security" element={<SecurityPage />} />
         </Route>
       </Routes>
     </AuthProvider>

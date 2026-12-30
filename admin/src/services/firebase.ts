@@ -3,6 +3,7 @@ import {
   getAuth,
   GoogleAuthProvider,
   signInWithPopup,
+  signInWithCustomToken,
   signOut,
   onAuthStateChanged,
 } from "firebase/auth";
@@ -24,6 +25,14 @@ export const auth = getAuth(app);
 export const googleProvider = new GoogleAuthProvider();
 
 /**
+ * 매번 계정을 고르게 한다.
+ *
+ * admin 은 dev.openrun@gmail.com 으로만 들어갈 수 있는데, 구글 세션에 개인
+ * 계정이 남아 있으면 선택 없이 그 계정으로 들어가 버려 권한 오류가 난다.
+ */
+googleProvider.setCustomParameters({ prompt: "select_account" });
+
+/**
  * Google 로그인
  */
 export const signInWithGoogle = async (): Promise<User | null> => {
@@ -34,6 +43,14 @@ export const signInWithGoogle = async (): Promise<User | null> => {
     console.error("Google 로그인 실패:", error);
     return null;
   }
+};
+
+/**
+ * 패스키 로그인으로 받은 Custom Token 으로 Firebase 세션을 연다.
+ */
+export const signInWithToken = async (customToken: string): Promise<User> => {
+  const result = await signInWithCustomToken(auth, customToken);
+  return result.user;
 };
 
 /**

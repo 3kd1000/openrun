@@ -93,8 +93,12 @@ export default function ScheduleDetailPage() {
   const isLoadingRef = useRef(false);
 
   const isHost = schedule?.createdByUserId != null && schedule.createdByUserId === currentUserId;
-  const canDelete = schedule?.canManageSchedule ?? false;
-  const canManageDraw = schedule?.canManageSchedule ?? false;
+  /**
+   * 이 일정을 주무를 수 있는가. 서버가 "등록한 본인 OR 운영진 이상" 으로 계산해
+   * canManageSchedule 로 내려준다. 예전에는 canDelete / canManageDraw 라는
+   * 별칭 둘로 나눠 뒀는데 셋 다 같은 값이라 이름만 달랐다.
+   */
+  const canManage = schedule?.canManageSchedule ?? false;
 
   // 데이터 로드
   const loadScheduleAndParticipants = useCallback(async () => {
@@ -612,6 +616,7 @@ export default function ScheduleDetailPage() {
                 {schedule.isDrawValid ? "유효" : "무효"}
               </Badge>
               <div className="flex gap-2">
+                {/* 보기는 전원. 대진은 참가자 모두가 봐야 하는 정보다. */}
                 <Button
                   variant="outline"
                   size="sm"
@@ -620,45 +625,48 @@ export default function ScheduleDetailPage() {
                 >
                   보기
                 </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="text-xs text-red-600 hover:text-red-700"
-                  onClick={handleDeleteDraw}
-                  disabled={loading || isPastDate(schedule.scheduledAt) || !canManageDraw}
-                  title={
-                    !canManageDraw
-                      ? "대진 관리는 호스트 또는 관리자만 가능합니다."
-                      : isPastDate(schedule.scheduledAt)
-                      ? "이미 지난 경기에는 대진표를 삭제할 수 없습니다."
-                      : undefined
-                  }
-                >
-                  삭제
-                </Button>
+                {canManage && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="text-xs text-red-600 hover:text-red-700"
+                    onClick={handleDeleteDraw}
+                    disabled={loading || isPastDate(schedule.scheduledAt)}
+                    title={
+                      isPastDate(schedule.scheduledAt)
+                        ? "이미 지난 경기에는 대진표를 삭제할 수 없습니다."
+                        : undefined
+                    }
+                  >
+                    삭제
+                  </Button>
+                )}
               </div>
             </div>
           ) : (
-            <div className="mt-1 flex items-center justify-between">
-              <span className="text-sm text-muted-foreground">미생성</span>
-              <Button
-                size="sm"
-                className="text-xs"
-                onClick={() => setShowDrawCreateModal(true)}
-                disabled={schedule.maxCapacity < 4 || !canManageDraw}
-                title={
-                  !canManageDraw
-                    ? "대진 관리는 호스트 또는 관리자만 가능합니다."
-                    : schedule.maxCapacity < 4
-                    ? `대진 생성은 4인 이상 모임에서 가능합니다. (현재 총원: ${schedule.maxCapacity}명)`
-                    : undefined
-                }
-              >
-                생성
-              </Button>
+            <div className="mt-1 flex items-center justify-between gap-2">
+              <span className="text-sm text-muted-foreground">
+                아직 생성된 대진이 없습니다.
+              </span>
+              {canManage && (
+                <Button
+                  size="sm"
+                  className="shrink-0 text-xs"
+                  onClick={() => setShowDrawCreateModal(true)}
+                  disabled={schedule.maxCapacity < 4}
+                  title={
+                    schedule.maxCapacity < 4
+                      ? `대진 생성은 4인 이상 모임에서 가능합니다. (현재 총원: ${schedule.maxCapacity}명)`
+                      : undefined
+                  }
+                >
+                  생성
+                </Button>
+              )}
             </div>
           )}
-          {!schedule.drawType && schedule.maxCapacity < 4 && (
+          {/* 왜 생성이 막혔는지는 생성할 수 있는 사람에게만 알려주면 된다. */}
+          {canManage && !schedule.drawType && schedule.maxCapacity < 4 && (
             <p className="mt-1 text-xs text-muted-foreground">
               4인 이상 모임에서 가능 (현재 {schedule.maxCapacity}명)
             </p>
@@ -676,7 +684,7 @@ export default function ScheduleDetailPage() {
                 총원 {schedule.maxCapacity}명
               </p>
             </div>
-            {schedule.canManageSchedule && (
+            {canManage && (
               <Button
                 variant="outline"
                 size="sm"
@@ -843,40 +851,42 @@ export default function ScheduleDetailPage() {
           </Button>
         )}
 
-        <Button
-          variant="outline"
-          className="flex-1 border-slate-300 text-slate-600 hover:bg-slate-50 hover:text-slate-800"
-          onClick={handleDelete}
-          disabled={loading || !canDelete}
-          title={
-            !canDelete
-              ? "일정 생성자 또는 관리자만 삭제할 수 있습니다."
-              : undefined
-          }
-        >
-          삭제
-        </Button>
+        {/* 삭제·수정은 권한이 있는 사람에게만 보인다.
+            회색으로 눌리지 않는 버튼을 늘어놓으면 하단 네 칸이 좁아져 정작
+            모두가 쓰는 신청 버튼이 작아진다. 일반 회원에게 이 둘은 있는 줄
+            몰라도 되는 기능이다.
+            과거 일정이라 못 누르는 건 권한이 아니라 상태라서 비활성으로 남긴다. */}
+        {canManage && (
+          <>
+            <Button
+              variant="outline"
+              className="flex-1 border-slate-300 text-slate-600 hover:bg-slate-50 hover:text-slate-800"
+              onClick={handleDelete}
+              disabled={loading}
+            >
+              삭제
+            </Button>
 
-        <Button
-          className="flex-1 bg-emerald-500 text-white hover:bg-emerald-600 border-emerald-500"
-          onClick={() => {
-            if (isPastDate(schedule.scheduledAt)) {
-              setError("과거 날짜에는 일정을 수정할 수 없습니다.");
-              return;
-            }
-            setIsEditMode(true);
-          }}
-          disabled={isPastDate(schedule.scheduledAt) || !canDelete}
-          title={
-            !canDelete
-              ? "일정 생성자 또는 운영진만 수정할 수 있습니다."
-              : isPastDate(schedule.scheduledAt)
-                ? "과거 날짜에는 일정을 수정할 수 없습니다."
-                : undefined
-          }
-        >
-          수정
-        </Button>
+            <Button
+              className="flex-1 bg-emerald-500 text-white hover:bg-emerald-600 border-emerald-500"
+              onClick={() => {
+                if (isPastDate(schedule.scheduledAt)) {
+                  setError("과거 날짜에는 일정을 수정할 수 없습니다.");
+                  return;
+                }
+                setIsEditMode(true);
+              }}
+              disabled={isPastDate(schedule.scheduledAt)}
+              title={
+                isPastDate(schedule.scheduledAt)
+                  ? "과거 날짜에는 일정을 수정할 수 없습니다."
+                  : undefined
+              }
+            >
+              수정
+            </Button>
+          </>
+        )}
 
         <Button
           variant="outline"
@@ -910,7 +920,7 @@ export default function ScheduleDetailPage() {
             setShowDrawViewModal(false);
             await loadScheduleAndParticipants();
           }}
-          canManageDraw={canManageDraw}
+          canManageDraw={canManage}
         />
       )}
 
