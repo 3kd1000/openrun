@@ -22,7 +22,6 @@ interface AwardWinnersContextType {
   getCumulativeAwardTypes: (userId: number) => AwardType[];  // 역대 한 번이라도 수상한 타입 목록 (뱃지 노출 기준)
   getUserAchievement: (userId: number) => MemberAchievement | null;  // 누적 업적 조회
   getUserTier: (userId: number, awardType: AwardType) => number;  // 특정 타입의 티어
-  getUserAwardCount: (userId: number, awardType: AwardType) => number;  // 특정 타입의 수상 횟수(뱃지 숫자 표기용)
   getUserPrimaryBadge: (userId: number) => { awardType: AwardType; tier: number; tierName: TierName } | null;  // 대표 뱃지
   refetch: () => Promise<void>;  // 수동 갱신
 }
@@ -43,7 +42,6 @@ export const useAwardWinners = () => {
       getCumulativeAwardTypes: () => [],
       getUserAchievement: () => null,
       getUserTier: () => 0,
-      getUserAwardCount: () => 0,
       getUserPrimaryBadge: () => null,
       refetch: async () => {},
     };
@@ -144,12 +142,6 @@ export const AwardWinnersProvider: React.FC<AwardWinnersProviderProps> = ({ chil
     return awardService.calculateTier(achievement.awardCounts[awardType] || 0);
   }, [achievements]);
 
-  const getUserAwardCount = useCallback((userId: number, awardType: AwardType): number => {
-    const achievement = achievements.get(userId);
-    if (!achievement) return 0;
-    return achievement.awardCounts[awardType] || 0;
-  }, [achievements]);
-
   const getUserPrimaryBadge = useCallback((userId: number): { awardType: AwardType; tier: number; tierName: TierName } | null => {
     const achievement = achievements.get(userId);
     if (!achievement || !achievement.primaryAward || achievement.primaryTier === 0) return null;
@@ -180,7 +172,6 @@ export const AwardWinnersProvider: React.FC<AwardWinnersProviderProps> = ({ chil
         getCumulativeAwardTypes,
         getUserAchievement,
         getUserTier,
-        getUserAwardCount,
         getUserPrimaryBadge,
         refetch,
       }}
