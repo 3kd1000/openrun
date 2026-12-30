@@ -181,3 +181,19 @@
   width: 100%;
 }
 
+/* ========== 레인보우 티어(5회+) 그라데이션 링 ==========
+ * box-shadow 는 단색만 되므로, 그라데이션 테두리는 ::before 를 꽉 채우고
+ * 안쪽을 마스킹해 테두리만 남긴다. 칩에 position:relative 가 있어야 한다.
+ */
+.tier-rainbow-ring::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 2px;
+  background: linear-gradient(90deg, #ff3b30, #ff9500, #ffcc00, #34c759, #00c7be, #007aff, #af52de);
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+}
