@@ -25,10 +25,15 @@ import {
   StepDoneButton,
   StepGroup,
 } from "../../../components/openrun/step-block";
-import ParticipationStartRule from "../../../components/openrun/participation-start-rule";
+import ParticipationStartRule, {
+  resolveRule,
+} from "../../../components/openrun/participation-start-rule";
 import SchedulePresets, {
+  useSchedulePresets,
   type PresetPayload,
+  type PresetSource,
 } from "../../../components/openrun/schedule-presets";
+import ScheduleReviewCard from "../../../components/openrun/schedule-review-card";
 
 // native select에 Input(h-9)과 동일한 높이/스타일 적용
 
@@ -166,7 +171,14 @@ export const ScheduleFormSection: React.FC<ScheduleFormSectionProps> = ({
     region: initialData?.region || "",
   });
 
-  /** 즐겨찾기를 폼에 푼다. 코트가 정해지므로 번호 단계를 열어 눈에 띄게 한다. */
+  /**
+   * 즐겨찾기를 폼에 푼다.
+   *
+   * 프리셋이 코트·정원·비용·시각·참가신청 규칙까지 다 채우므로, 불러온 뒤
+   * 실제로 손댈 게 남는 건 날짜 하나다. 그래서 코트 단계가 아니라 1번(언제)
+   * 단계를 연다. 예전에는 번호 단계가 열려서, 정작 바꿔야 할 날짜를 고치려면
+   * 1번을 다시 눌러야 했다.
+   */
   const applyPreset = (p: PresetPayload) => {
     setFormData((prev) => ({
       ...prev,
@@ -179,7 +191,19 @@ export const ScheduleFormSection: React.FC<ScheduleFormSectionProps> = ({
       matchType: (p.matchType as MatchType) ?? prev.matchType,
       numberOfCourts: p.numberOfCourts ?? prev.numberOfCourts,
     }));
-    setActiveStep(p.courtNo ? null : "no");
+
+    if (p.startTime) setSelectedTime(p.startTime);
+
+    if (p.participationRule) {
+      setSeededRule(p.participationRule);
+      setParticipationRule(p.participationRule);
+      // 규칙은 일정 날짜를 알아야 실제 일시가 된다. 날짜를 아직 안 바꿨다면
+      // 지금 날짜 기준으로 계산해 두고, 날짜를 고치면 규칙이 다시 계산한다.
+      setParticipationStartAt(resolveRule(selectedDate, p.participationRule));
+      setRuleKey((k) => k + 1);
+    }
+
+    setActiveStep("when");
   };
 
   // 지역은 더 이상 화면에서 입력받지 않는다(공개일정 제거). 기존 값만 그대로 보존한다.
@@ -225,6 +249,31 @@ export const ScheduleFormSection: React.FC<ScheduleFormSectionProps> = ({
   const [participationStartAt, setParticipationStartAt] = useState<string | null>(
     initialData?.participationStartAt ?? null
   );
+  /** 지금 걸려 있는 참가신청 규칙. 즐겨찾기 저장이 이 값을 담는다. */
+  const [participationRule, setParticipationRule] = useState<string | null>(null);
+  /**
+   * 즐겨찾기에서 규칙을 불러왔을 때 쓰는 씨앗.
+   * ParticipationStartRule 은 mode/day/hour 를 useState 초기값으로만 정하므로
+   * 바깥에서 값을 바꿔도 칩이 따라오지 않는다. key 를 바꿔 다시 태운다.
+   */
+  const [seededRule, setSeededRule] = useState<string | null>(null);
+  const [ruleKey, setRuleKey] = useState(0);
+
+  // 상단 칩줄과 하단 확인 카드가 같은 즐겨찾기 목록을 본다.
+  const presetStore = useSchedulePresets();
+
+  /** 즐겨찾기가 담는 값. 상단 칩줄과 하단 카드가 같은 것을 본다. */
+  const presetSource: PresetSource = {
+    courtVenue: formData.courtVenue,
+    courtNo: formData.courtNo,
+    title: formData.title ?? "",
+    maxCapacity: formData.maxCapacity,
+    cost: formData.cost,
+    matchType: formData.matchType ?? null,
+    numberOfCourts: formData.numberOfCourts,
+    startTime: selectedTime,
+    participationRule,
+  };
 
   // 클럽 회원 목록 조회 (공개일정에서는 스킵)
   useEffect(() => {
@@ -324,16 +373,9 @@ export const ScheduleFormSection: React.FC<ScheduleFormSectionProps> = ({
           채워져 있으므로 띄우지 않는다. */}
       {mode === "create" && (
         <SchedulePresets
-          source={{
-            courtVenue: formData.courtVenue,
-            courtNo: formData.courtNo,
-            title: formData.title ?? "",
-            maxCapacity: formData.maxCapacity,
-            cost: formData.cost,
-            matchType: formData.matchType ?? null,
-            numberOfCourts: formData.numberOfCourts,
-          }}
+          source={presetSource}
           onApply={applyPreset}
+          store={presetStore}
         />
       )}
 
@@ -508,9 +550,12 @@ export const ScheduleFormSection: React.FC<ScheduleFormSectionProps> = ({
           {/* 참가신청 시작: 아웃룩 규칙처럼 주기 → 날짜 → 시각 */}
           <div className="mb-4">
             <ParticipationStartRule
+              key={ruleKey}
               scheduledDate={selectedDate}
               value={participationStartAt}
               onChange={setParticipationStartAt}
+              initialRule={seededRule}
+              onRuleChange={setParticipationRule}
             />
           </div>
 
@@ -749,8 +794,18 @@ export const ScheduleFormSection: React.FC<ScheduleFormSectionProps> = ({
         </>
       )}
 
+      {/* 제출 직전 확인. 즐겨찾기 저장도 여기서 한다 — 참가신청 설정이 폼 맨
+          아래라, 다 고른 뒤 다시 맨 위로 올라가 저장하는 게 어색했다. */}
+      <ScheduleReviewCard
+        source={presetSource}
+        store={presetStore}
+        scheduledDate={selectedDate}
+        participationStartAt={participationStartAt}
+        showParticipation={!isPublicSchedule}
+      />
+
       {/* 하단 액션 버튼 */}
-      <div className="flex gap-3 mt-6 pb-3">
+      <div className="flex gap-3 mt-4 pb-3">
         <Button
           type="button"
           variant="outline"

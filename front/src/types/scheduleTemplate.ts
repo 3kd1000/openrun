@@ -13,6 +13,10 @@ export interface ScheduleTemplate {
   matchType?: string | null;
   numberOfCourts?: number;
   participationStartPattern?: string | null;
+  /** 모임 시작 시각 "21:00" */
+  startTime?: string | null;
+  /** 참가신청 규칙 "off" | "monthly:27:21" | "weekly:3:19" */
+  participationRule?: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -28,6 +32,8 @@ export interface CreateScheduleTemplateRequest {
   matchType?: string | null;
   numberOfCourts?: number;
   participationStartPattern?: string | null;
+  startTime?: string | null;
+  participationRule?: string | null;
 }
 
 export interface UpdateScheduleTemplateRequest {
@@ -40,4 +46,6 @@ export interface UpdateScheduleTemplateRequest {
   matchType?: string | null;
   numberOfCourts?: number;
   participationStartPattern?: string | null;
+  startTime?: string | null;
+  participationRule?: string | null;
 }

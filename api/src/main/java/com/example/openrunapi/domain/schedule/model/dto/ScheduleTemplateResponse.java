@@ -22,6 +22,8 @@ public class ScheduleTemplateResponse {
     private final String matchType;
     private final Integer numberOfCourts;
     private final String participationStartPattern;
+    private final String startTime;
+    private final String participationRule;
     private final LocalDateTime createdAt;
     private final LocalDateTime updatedAt;
 
@@ -38,6 +40,8 @@ public class ScheduleTemplateResponse {
         this.matchType = template.getMatchType() != null ? template.getMatchType().name() : null;
         this.numberOfCourts = template.getNumberOfCourts();
         this.participationStartPattern = template.getParticipationStartPattern();
+        this.startTime = template.getStartTime();
+        this.participationRule = template.getParticipationRule();
         this.createdAt = template.getCreatedAt();
         this.updatedAt = template.getUpdatedAt();
     }

@@ -68,6 +68,14 @@ public class ScheduleTemplate {
     @Column(name = "participation_start_pattern", length = 50)
     private String participationStartPattern;
 
+    /** 모임 시작 시각 "21:00". 날짜는 매번 다르지만 시각은 사실상 고정이라 프리셋에 담는다. */
+    @Column(name = "start_time", length = 5)
+    private String startTime;
+
+    /** 참가신청 규칙. "off" | "monthly:27:21" | "weekly:3:19" */
+    @Column(name = "participation_rule", length = 30)
+    private String participationRule;
+
     @CreatedDate
     @Column(name = "created_at", updatable = false, nullable = false)
     private LocalDateTime createdAt;
@@ -80,7 +88,8 @@ public class ScheduleTemplate {
     public ScheduleTemplate(Long userId, TemplateType templateType, String templateName,
                             String courtName, Integer maxCapacity, BigDecimal cost,
                             String courtAddress, String region, MatchType matchType,
-                            Integer numberOfCourts, String participationStartPattern) {
+                            Integer numberOfCourts, String participationStartPattern,
+                            String startTime, String participationRule) {
         this.userId = userId;
         this.templateType = templateType;
         this.templateName = templateName;
@@ -92,6 +101,8 @@ public class ScheduleTemplate {
         this.matchType = matchType;
         this.numberOfCourts = numberOfCourts;
         this.participationStartPattern = participationStartPattern;
+        this.startTime = startTime;
+        this.participationRule = participationRule;
     }
 
     /**
@@ -101,7 +112,8 @@ public class ScheduleTemplate {
     public void update(String templateName, String courtName, Integer maxCapacity,
                        BigDecimal cost, String courtAddress, String region,
                        MatchType matchType, Integer numberOfCourts,
-                       String participationStartPattern) {
+                       String participationStartPattern,
+                       String startTime, String participationRule) {
         this.templateName = templateName;
         // templateType에 따라 관련 필드만 업데이트
         if (this.templateType == TemplateType.SCHEDULE) {
@@ -112,6 +124,8 @@ public class ScheduleTemplate {
             this.region = region;
             this.matchType = matchType;
             this.numberOfCourts = numberOfCourts;
+            this.startTime = startTime;
+            this.participationRule = participationRule;
         } else if (this.templateType == TemplateType.PARTICIPATION_START) {
             this.participationStartPattern = participationStartPattern;
         }
