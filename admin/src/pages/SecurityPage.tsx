@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Fingerprint, Trash2 } from "lucide-react";
+import { Fingerprint, QrCode, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -58,13 +58,14 @@ function SecurityPage() {
     void load();
   }, [load]);
 
-  const handleRegister = async () => {
+  const handleRegister = async (crossDevice: boolean) => {
     setBusy(true);
     setError(null);
     setDone(null);
     try {
       const created = await webauthnService.register(
-        deviceName.trim() || guessDeviceName()
+        deviceName.trim() || guessDeviceName(),
+        crossDevice
       );
       setDone(`«${created.deviceName}» 에 패스키를 등록했습니다.`);
       await load();
@@ -137,26 +138,47 @@ function SecurityPage() {
             </div>
           )}
 
-          <div className="flex gap-2">
-            <input
-              value={deviceName}
-              onChange={(e) => setDeviceName(e.target.value)}
-              maxLength={30}
-              placeholder="기기 이름"
-              className="h-9 flex-1 rounded-md border border-input bg-background px-3 text-sm"
-            />
+          <input
+            value={deviceName}
+            onChange={(e) => setDeviceName(e.target.value)}
+            maxLength={30}
+            placeholder="기기 이름"
+            className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
+          />
+
+          <div className="flex flex-wrap gap-2">
             <Button
-              onClick={handleRegister}
+              className="flex-1"
+              onClick={() => handleRegister(false)}
               disabled={busy || supported === false}
             >
-              {busy ? "처리 중..." : "등록"}
+              <Fingerprint className="mr-1 h-4 w-4" />
+              {busy ? "처리 중..." : "이 기기에 등록"}
+            </Button>
+            {/* 맥에서 아이폰에 패스키를 심을 때 쓴다. 브라우저가 QR 을 띄운다. */}
+            <Button
+              variant="outline"
+              className="flex-1"
+              onClick={() => handleRegister(true)}
+              disabled={busy}
+            >
+              <QrCode className="mr-1 h-4 w-4" />
+              다른 기기에 등록
             </Button>
           </div>
 
-          <p className="text-xs text-muted-foreground">
-            패스키는 <code>{resolveRpId()}</code> 에 등록됩니다. 루트 도메인이라
-            front 와 admin 양쪽에서 같은 패스키가 통합니다.
-          </p>
+          <div className="space-y-1 text-xs text-muted-foreground">
+            <p>
+              <strong className="text-foreground">다른 기기에 등록</strong> 을
+              누르면 QR 코드가 뜹니다. 아이폰 카메라로 찍고 Face ID 를 하면
+              아이폰에 패스키가 저장됩니다. 맥에서 등록한 패스키가 아이폰에
+              동기화되지 않았을 때 이 방법을 쓰세요.
+            </p>
+            <p>
+              패스키는 <code>{resolveRpId()}</code> 에 등록됩니다. 루트
+              도메인이라 front 와 admin 양쪽에서 같은 패스키가 통합니다.
+            </p>
+          </div>
         </CardContent>
       </Card>
 
