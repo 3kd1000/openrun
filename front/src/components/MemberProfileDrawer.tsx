@@ -6,22 +6,13 @@ import { formatPhoneNumber } from "../utils/contactUtils";
 import { awardService, type AwardWinnerResponse } from "../services/awardService";
 import type { AwardType } from "../types/club";
 import { cn } from "../lib/utils";
+import AwardBadgeIcon, { AWARD_LABEL } from "./common/AwardBadgeIcon";
 
 interface MemberProfileDrawerProps {
   clubId: number;
   userId: number;
   onClose: () => void;
 }
-
-// 어워드 타입 한글명
-const getAwardTypeLabel = (type: AwardType): string => {
-  switch (type) {
-    case "ATTENDANCE": return "참여왕";
-    case "POINTS": return "승점왕";
-    case "BOOKING": return "예약왕";
-    default: return type;
-  }
-};
 
 // 기간을 "2025년 상반기" 형식으로 변환
 const formatPeriodLabel = (periodStart: string, periodEnd: string): string => {
@@ -70,36 +61,6 @@ const groupAwardsByType = (awards: AwardWinnerResponse[]): GroupedAward[] => {
     periods: data.periods,
     tierName: awardService.getTierName(awardService.calculateTier(data.count)),
   }));
-};
-
-// Achievement tag tier styles (requires inline style for gradient/border-image)
-const getAchievementTagStyle = (tierName: string): React.CSSProperties => {
-  switch (tierName) {
-    case "bronze":
-      return { borderLeftColor: "#CD7F32" };
-    case "silver":
-      return { borderLeftColor: "#C0C0C0" };
-    case "gold":
-      return {
-        borderLeftColor: "#FFD700",
-        background: "linear-gradient(135deg, rgba(255,215,0,0.08), var(--color-bg-secondary))",
-      };
-    case "platinum":
-      return {
-        borderLeftColor: "#E5E4E2",
-        background: "linear-gradient(135deg, rgba(229,228,226,0.12), var(--color-bg-secondary))",
-      };
-    case "rainbow":
-      return {
-        borderLeftWidth: "4px",
-        borderImage:
-          "linear-gradient(180deg,#ff0000,#ff7f00,#ffff00,#00ff00,#0000ff,#4b0082,#9400d3) 1",
-        background:
-          "linear-gradient(90deg,rgba(255,0,0,0.03),rgba(255,127,0,0.03),rgba(255,255,0,0.03),rgba(0,255,0,0.03),rgba(0,0,255,0.03),var(--color-bg-secondary))",
-      };
-    default:
-      return { borderLeftColor: "#CD7F32" };
-  }
 };
 
 const MemberProfileDrawer: React.FC<MemberProfileDrawerProps> = ({
@@ -350,17 +311,18 @@ const MemberProfileDrawer: React.FC<MemberProfileDrawerProps> = ({
                 {awardHistory.length > 0 && (
                   <div className={cn(profileItemClass, "items-start")}>
                     <span className={cn(profileLabelClass, "pt-1")}>클럽 업적</span>
-                    <div className={cn(profileValueClass, "flex flex-col gap-1")}>
-                      {awardHistory.map(({ type, count, periods, tierName }) => (
-                        <div
-                          key={type}
-                          className="inline-block px-2 py-0.5 rounded-sm text-xs font-medium bg-muted text-foreground border-l-[3px]"
-                          style={getAchievementTagStyle(tierName)}
-                        >
-                          <span>
-                            {getAwardTypeLabel(type)} {count}회 -{" "}
-                          </span>
-                          <span>{periods.join(", ")}</span>
+                    <div className={cn(profileValueClass, "flex flex-col gap-2.5")}>
+                      {awardHistory.map(({ type, count, periods }) => (
+                        <div key={type} className="flex items-center gap-2">
+                          <AwardBadgeIcon type={type} size={40} count={count} />
+                          <div className="min-w-0">
+                            <div className="text-xs font-bold text-foreground">
+                              {AWARD_LABEL[type]} {count}회
+                            </div>
+                            <div className="text-[11px] text-muted-foreground">
+                              {periods.join(", ")}
+                            </div>
+                          </div>
                         </div>
                       ))}
                     </div>
