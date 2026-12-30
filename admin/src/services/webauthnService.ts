@@ -139,8 +139,17 @@ export const webauthnService = {
           { type: "public-key", alg: -257 }, // RS256
         ],
         authenticatorSelection: {
-          // 다른 기기에 등록할 때는 비워 둔다. 비워야 브라우저가 QR 을 띄운다.
-          ...(crossDevice ? {} : { authenticatorAttachment: "platform" as const }),
+          /*
+           * 다른 기기에 등록할 때는 "cross-platform" 을 명시한다.
+           *
+           * 처음에는 비워 두면 브라우저가 알아서 QR 을 띄울 줄 알았는데 아니었다.
+           * 크롬은 로컬 인증기가 있으면 그냥 그걸 쓴다. 맥에서 "다른 기기에 등록"
+           * 을 눌렀더니 QR 없이 Touch ID 만 뜨고, 맥 자체에 패스키가 하나 더
+           * 생겼다. 로컬 인증기를 쓰지 말라고 못박아야 폰/보안키 선택지가 나온다.
+           */
+          authenticatorAttachment: crossDevice
+            ? ("cross-platform" as const)
+            : ("platform" as const),
           userVerification: "required",
           // 로그인할 때 아이디를 묻지 않으려면 discoverable 이어야 한다.
           residentKey: "required",
