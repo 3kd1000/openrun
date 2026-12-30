@@ -16,6 +16,7 @@ const navItems = [
   { to: "/push-send", label: "알림 발송" },
   { to: "/notification-history", label: "알림 이력" },
   { to: "/dm", label: "DM 관리" },
+  { to: "/security", label: "보안" },
 ];
 
 function NavItems({ onItemClick }: { onItemClick?: () => void }) {

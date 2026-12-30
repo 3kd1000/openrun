@@ -1,15 +1,30 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { signInWithGoogle } from "../services/firebase";
+import { Fingerprint } from "lucide-react";
+import { signInWithGoogle, signInWithToken } from "../services/firebase";
+import { webauthnService } from "../services/webauthnService";
 import { useAuth } from "../contexts/AuthContext";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
 function LoginPage() {
   const [isLoading, setIsLoading] = useState(false);
+  const [passkeyLoading, setPasskeyLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // 패스키를 다룰 수 있는 기기에서만 버튼을 띄운다.
+  const [passkeyReady, setPasskeyReady] = useState(false);
   const navigate = useNavigate();
   const { isAuthenticated } = useAuth();
+
+  useEffect(() => {
+    let alive = true;
+    void webauthnService.hasPlatformAuthenticator().then((ok) => {
+      if (alive) setPasskeyReady(ok);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   if (isAuthenticated) {
     navigate("/");
@@ -32,6 +47,38 @@ function LoginPage() {
     }
   };
 
+  /**
+   * 패스키로 바로 로그인한다.
+   *
+   * 서버가 패스키를 확인하고 Firebase Custom Token 을 내준다. 그걸로 세션을
+   * 열면 AuthContext 의 onAuthChange 가 평소처럼 /admin/auth/me 를 불러
+   * system admin 인지 확인한다. 이후 흐름은 구글 로그인과 똑같다.
+   */
+  const handlePasskeyLogin = async () => {
+    setPasskeyLoading(true);
+    setError(null);
+    try {
+      const { customToken } = await webauthnService.login();
+      await signInWithToken(customToken);
+      navigate("/");
+    } catch (err) {
+      // 사용자가 Face ID 를 취소한 것도 여기로 온다. 실패로 겁줄 일은 아니다.
+      const name = (err as { name?: string })?.name;
+      if (name === "NotAllowedError" || name === "AbortError") {
+        setError("생체인증이 취소되었습니다.");
+      } else {
+        setError(
+          "패스키 로그인에 실패했습니다. 이 기기에 등록된 패스키가 없다면 구글 계정으로 먼저 로그인해주세요."
+        );
+        console.error(err);
+      }
+    } finally {
+      setPasskeyLoading(false);
+    }
+  };
+
+  const busy = isLoading || passkeyLoading;
+
   return (
     <div className="min-h-screen flex items-center justify-center bg-muted/40 p-5">
       <Card className="w-full max-w-sm text-center">
@@ -45,11 +92,29 @@ function LoginPage() {
               {error}
             </div>
           )}
+          {passkeyReady && (
+            <>
+              <Button
+                className="w-full gap-3 h-12 text-base"
+                onClick={handlePasskeyLogin}
+                disabled={busy}
+              >
+                <Fingerprint className="w-5 h-5" />
+                {passkeyLoading ? "인증 중..." : "패스키로 로그인"}
+              </Button>
+              <div className="flex items-center gap-3">
+                <span className="h-px flex-1 bg-border" />
+                <span className="text-xs text-muted-foreground">또는</span>
+                <span className="h-px flex-1 bg-border" />
+              </div>
+            </>
+          )}
+
           <Button
             variant="outline"
             className="w-full gap-3 h-12 text-base"
             onClick={handleGoogleLogin}
-            disabled={isLoading}
+            disabled={busy}
           >
             {isLoading ? (
               "로그인 중..."

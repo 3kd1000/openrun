@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { Outlet, useNavigate, useLocation, useParams } from "react-router-dom";
 import { getMyClubs, type MyClub } from "../services/api/userApi";
 import { ClubSelector } from "../components/ClubSelector";
@@ -101,9 +101,33 @@ export const ClubLayout: React.FC = () => {
     }
   }, [clubIdParam, selectedClubId]);
 
+  const headerRef = useRef<HTMLDivElement>(null);
+
+  /**
+   * 헤더의 실제 높이를 --app-header-h 로 내보낸다.
+   *
+   * 아래 화면들의 스티키 영역이 이 값만큼 떨어져 붙는다. 예전에는 48/42/40/36px
+   * 처럼 브레이크포인트별로 손으로 적어뒀는데, 헤더는 min-h-[48px] + 1px 테두리라
+   * 어느 폭에서나 49px 이었다. 그래서 좁은 화면일수록 스티키 영역이 헤더 밑으로
+   * 최대 13px 파고들어, 스크롤하면 위쪽 여백이 사라졌다. 재서 쓰면 틀어질 일이 없다.
+   */
+  useEffect(() => {
+    const el = headerRef.current;
+    if (!el) return;
+    const apply = () =>
+      document.documentElement.style.setProperty(
+        "--app-header-h",
+        `${el.offsetHeight}px`
+      );
+    apply();
+    const ro = new ResizeObserver(apply);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
   return (
     <div className="flex flex-col" key={refreshKey}>
-      <div className="shrink-0 sticky top-0 z-[100]">
+      <div ref={headerRef} className="shrink-0 sticky top-0 z-[100]">
         <AppHeader>
           <ClubSelector
             selectedClubId={selectedClubId}
