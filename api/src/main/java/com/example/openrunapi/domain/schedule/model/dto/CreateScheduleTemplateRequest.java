@@ -52,6 +52,16 @@ public class CreateScheduleTemplateRequest {
              message = "참가신청 시작시간 패턴 형식이 올바르지 않습니다. (예: 매달 1일 00:00)")
     private String participationStartPattern;
 
+    /** 모임 시작 시각 "21:00" */
+    @Pattern(regexp = "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+             message = "시작 시각 형식이 올바르지 않습니다. (예: 21:00)")
+    private String startTime;
+
+    /** 참가신청 규칙. "off" | "monthly:<1-31|last>:<0-23>" | "weekly:<0-6>:<0-23>" */
+    @Pattern(regexp = "^(off|monthly:([1-9]|[12][0-9]|3[01]|last):([0-9]|1[0-9]|2[0-3])|weekly:[0-6]:([0-9]|1[0-9]|2[0-3]))$",
+             message = "참가신청 규칙 형식이 올바르지 않습니다.")
+    private String participationRule;
+
     public ScheduleTemplate toEntity(Long userId) {
         return ScheduleTemplate.builder()
                 .userId(userId)
@@ -65,6 +75,8 @@ public class CreateScheduleTemplateRequest {
                 .matchType(this.matchType)
                 .numberOfCourts(this.numberOfCourts)
                 .participationStartPattern(this.participationStartPattern)
+                .startTime(this.startTime)
+                .participationRule(this.participationRule)
                 .build();
     }
 }

@@ -5,6 +5,8 @@ import { cn } from "../../lib/utils";
 import { scheduleTemplateService } from "../../services/scheduleTemplateService";
 import type { ScheduleTemplate } from "../../types/scheduleTemplate";
 import { Chip, ChipField, chip, chipManual } from "./step-block";
+import { describeRule } from "./participation-start-rule";
+import { formatHourLabelShort } from "../../utils/timeLabel";
 
 /**
  * 일정 등록 즐겨찾기(프리셋).
@@ -31,6 +33,10 @@ export interface PresetPayload {
   cost?: number;
   matchType?: string | null;
   numberOfCourts?: number;
+  /** 모임 시작 시각 "21:00" */
+  startTime?: string | null;
+  /** 참가신청 규칙. 날짜가 정해져야 실제 일시가 나오므로 규칙 그대로 넘긴다. */
+  participationRule?: string | null;
 }
 
 /** 프리셋으로 저장할 현재 폼 값. */
@@ -42,6 +48,8 @@ export interface PresetSource {
   cost?: number;
   matchType?: string | null;
   numberOfCourts?: number;
+  startTime?: string | null;
+  participationRule?: string | null;
 }
 
 /**
@@ -94,27 +102,27 @@ function joinCourtName(s: PresetSource): string {
 /** 칩에 곁들일 한 줄 요약. 정원이 핵심이라 맨 앞에 둔다. */
 function summarize(p: ScheduleTemplate): string {
   const parts: string[] = [];
+  if (p.startTime) parts.push(formatHourLabelShort(p.startTime));
   if (p.maxCapacity) parts.push(`${p.maxCapacity}명`);
   if (p.numberOfCourts) parts.push(`${p.numberOfCourts}면`);
   if (p.cost) parts.push(`${Math.round(p.cost / 1000)}천원`);
+  const rule = describeRule(p.participationRule);
+  if (rule) parts.push(`신청 ${rule}`);
   return parts.join(" · ");
 }
 
-interface Props {
-  /** 지금 폼에 들어 있는 값. "현재 설정 저장" 이 이걸 그대로 담는다. */
-  source: PresetSource;
-  onApply: (payload: PresetPayload) => void;
-}
-
-export default function SchedulePresets({ source, onApply }: Props) {
+/**
+ * 프리셋 목록과 저장·삭제를 한 군데서 쥔다.
+ *
+ * 상단 칩줄과 제출 전 확인 카드가 같은 목록을 봐야 한다. 각자 불러오면
+ * 카드에서 저장한 게 위쪽 칩줄에 안 나타난다.
+ */
+export function useSchedulePresets() {
   const [presets, setPresets] = useState<ScheduleTemplate[]>([]);
-  const [appliedId, setAppliedId] = useState<number | null>(null);
-  const [naming, setNaming] = useState(false);
-  const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
-  const load = useCallback(async () => {
+  const reload = useCallback(async () => {
     try {
       const all = await scheduleTemplateService.getUserTemplates();
       setPresets(all.filter((t) => t.templateType === "SCHEDULE"));
@@ -125,62 +133,105 @@ export default function SchedulePresets({ source, onApply }: Props) {
   }, []);
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    void reload();
+  }, [reload]);
+
+  const save = useCallback(
+    async (name: string, source: PresetSource) => {
+      const trimmed = name.trim();
+      if (!trimmed) return false;
+      setBusy(true);
+      setError("");
+      try {
+        await scheduleTemplateService.createTemplate({
+          templateType: "SCHEDULE",
+          templateName: trimmed.slice(0, MAX_NAME_LENGTH),
+          courtName: joinCourtName(source),
+          maxCapacity: source.maxCapacity,
+          cost: source.cost,
+          matchType: source.matchType,
+          numberOfCourts: source.numberOfCourts,
+          startTime: source.startTime,
+          participationRule: source.participationRule,
+        });
+        await reload();
+        return true;
+      } catch {
+        setError("같은 이름이 이미 있거나 저장에 실패했습니다.");
+        return false;
+      } finally {
+        setBusy(false);
+      }
+    },
+    [reload]
+  );
+
+  const remove = useCallback(
+    async (id: number) => {
+      setBusy(true);
+      try {
+        await scheduleTemplateService.deleteTemplate(id);
+        await reload();
+      } catch {
+        setError("삭제에 실패했습니다.");
+      } finally {
+        setBusy(false);
+      }
+    },
+    [reload]
+  );
+
+  return { presets, busy, error, setError, save, remove, full: presets.length >= MAX_PRESETS };
+}
+
+export type PresetStore = ReturnType<typeof useSchedulePresets>;
+
+/** 프리셋을 폼에 풀 수 있는 형태로 바꾼다. */
+export function toPayload(p: ScheduleTemplate): PresetPayload {
+  const { courtVenue, courtNo, title } = splitCourtName(p.courtName);
+  return {
+    courtVenue,
+    courtNo,
+    title,
+    maxCapacity: p.maxCapacity,
+    cost: p.cost,
+    matchType: p.matchType,
+    numberOfCourts: p.numberOfCourts,
+    startTime: p.startTime,
+    participationRule: p.participationRule,
+  };
+}
+
+interface Props {
+  /** 지금 폼에 들어 있는 값. "현재 설정 저장" 이 이걸 그대로 담는다. */
+  source: PresetSource;
+  onApply: (payload: PresetPayload) => void;
+  store: PresetStore;
+}
+
+export default function SchedulePresets({ source, onApply, store }: Props) {
+  const { presets, busy, error, setError, save, remove, full } = store;
+  const [appliedId, setAppliedId] = useState<number | null>(null);
+  const [naming, setNaming] = useState(false);
+  const [name, setName] = useState("");
 
   const apply = (p: ScheduleTemplate) => {
     setAppliedId(p.id);
-    const { courtVenue, courtNo, title } = splitCourtName(p.courtName);
-    onApply({
-      courtVenue,
-      courtNo,
-      title,
-      maxCapacity: p.maxCapacity,
-      cost: p.cost,
-      matchType: p.matchType,
-      numberOfCourts: p.numberOfCourts,
-    });
+    onApply(toPayload(p));
   };
 
-  const save = async () => {
-    const trimmed = name.trim();
-    if (!trimmed) return;
-    setBusy(true);
-    setError("");
-    try {
-      await scheduleTemplateService.createTemplate({
-        templateType: "SCHEDULE",
-        templateName: trimmed.slice(0, MAX_NAME_LENGTH),
-        courtName: joinCourtName(source),
-        maxCapacity: source.maxCapacity,
-        cost: source.cost,
-        matchType: source.matchType,
-        numberOfCourts: source.numberOfCourts,
-      });
+  const doSave = async () => {
+    if (await save(name, source)) {
       setNaming(false);
       setName("");
-      await load();
-    } catch {
-      setError("같은 이름이 이미 있거나 저장에 실패했습니다.");
-    } finally {
-      setBusy(false);
     }
   };
 
-  const remove = async (id: number) => {
-    setBusy(true);
-    try {
-      await scheduleTemplateService.deleteTemplate(id);
-      if (appliedId === id) setAppliedId(null);
-      await load();
-    } catch {
-      setError("삭제에 실패했습니다.");
-    } finally {
-      setBusy(false);
-    }
+  const doRemove = async (id: number) => {
+    if (appliedId === id) setAppliedId(null);
+    await remove(id);
   };
 
-  const full = presets.length >= MAX_PRESETS;
   const canSave = !full && Boolean(source.courtVenue);
 
   // 비었다고 통째로 숨기면 기능이 있다는 걸 알 길이 없다. 처음 쓰는 사람에게
@@ -215,7 +266,7 @@ export default function SchedulePresets({ source, onApply }: Props) {
             type="button"
             aria-label={`${p.templateName} 즐겨찾기 삭제`}
             disabled={busy}
-            onClick={() => remove(p.id)}
+            onClick={() => doRemove(p.id)}
             className="absolute -top-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full border border-border bg-white text-muted-foreground shadow-sm hover:border-rose-400 hover:text-rose-500"
           >
             <X size={12} />
@@ -232,7 +283,7 @@ export default function SchedulePresets({ source, onApply }: Props) {
               onKeyDown={(e) => {
                 if (e.key === "Enter") {
                   e.preventDefault();
-                  void save();
+                  void doSave();
                 }
               }}
               maxLength={MAX_NAME_LENGTH}
@@ -240,7 +291,7 @@ export default function SchedulePresets({ source, onApply }: Props) {
               autoFocus
             />
           </div>
-          <Chip selected onClick={() => void save()}>
+          <Chip selected onClick={() => void doSave()}>
             저장
           </Chip>
           <Chip

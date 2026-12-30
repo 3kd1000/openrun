@@ -56,21 +56,113 @@ function weeklyDate(scheduledDate: string, weekday: number): Date | null {
   return new Date(s.getFullYear(), s.getMonth(), s.getDate() - back);
 }
 
+/**
+ * 규칙을 문자열 하나로 굳힌다. 즐겨찾기는 "계산된 일시" 가 아니라 "규칙" 을
+ * 저장해야 한다. 일시는 일정 날짜에 따라 매번 달라지기 때문이다.
+ *
+ *   "off" | "monthly:27:21" | "monthly:last:21" | "weekly:3:19"
+ *
+ * 날짜 지정(custom)은 특정 하루라 되풀이할 수 없다. 저장하지 않는다(null).
+ */
+export type ParticipationRule = string;
+
+export function encodeRule(
+  mode: Mode,
+  day: MonthDay,
+  weekday: number,
+  hour: number
+): ParticipationRule | null {
+  if (mode === "off") return "off";
+  if (mode === "monthly") return `monthly:${day}:${hour}`;
+  if (mode === "weekly") return `weekly:${weekday}:${hour}`;
+  return null; // custom
+}
+
+interface DecodedRule {
+  mode: Mode;
+  day: MonthDay;
+  weekday: number;
+  hour: number;
+}
+
+export function decodeRule(rule: string | null | undefined): DecodedRule | null {
+  if (!rule) return null;
+  if (rule === "off") {
+    return { mode: "off", day: DEFAULT_DAY, weekday: 0, hour: DEFAULT_HOUR };
+  }
+  const [kind, a, b] = rule.split(":");
+  const hour = Number(b);
+  if (!Number.isInteger(hour) || hour < 0 || hour > 23) return null;
+  if (kind === "monthly") {
+    const day: MonthDay = a === "last" ? "last" : Number(a);
+    if (day !== "last" && (!Number.isInteger(day) || day < 1 || day > 31)) return null;
+    return { mode: "monthly", day, weekday: 0, hour };
+  }
+  if (kind === "weekly") {
+    const weekday = Number(a);
+    if (!Number.isInteger(weekday) || weekday < 0 || weekday > 6) return null;
+    return { mode: "weekly", day: DEFAULT_DAY, weekday, hour };
+  }
+  return null;
+}
+
+/** 규칙 + 일정 날짜 → 실제 참가신청 시작 일시. 프리셋을 불러올 때 쓴다. */
+export function resolveRule(
+  scheduledDate: string,
+  rule: string | null | undefined
+): string | null {
+  const d = decodeRule(rule);
+  if (!d || d.mode === "off") return null;
+  const base =
+    d.mode === "monthly"
+      ? monthlyDate(scheduledDate, d.day)
+      : weeklyDate(scheduledDate, d.weekday);
+  return base ? toLocalIso(base, d.hour) : null;
+}
+
+/** 규칙을 사람이 읽는 한 줄로. 즐겨찾기 칩 요약에 쓴다. */
+export function describeRule(rule: string | null | undefined): string | null {
+  const d = decodeRule(rule);
+  if (!d) return null;
+  if (d.mode === "off") return "바로 열기";
+  const time = formatHourLabelShort(`${pad(d.hour)}:00`);
+  if (d.mode === "monthly") {
+    return `전달 ${d.day === "last" ? "말일" : `${d.day}일`} ${time}`;
+  }
+  return `${WEEKDAYS[d.weekday]}요일 ${time}`;
+}
+
 interface Props {
   /** 일정 날짜 (yyyy-MM-dd). 규칙은 이 날짜를 기준으로 계산된다. */
   scheduledDate: string;
   value: string | null;
   onChange: (v: string | null) => void;
+  /**
+   * 즐겨찾기에서 불러온 규칙. 있으면 value 를 되짚는 대신 이걸로 칩을 맞춘다.
+   *
+   * value(계산된 일시) 만으로는 규칙을 정확히 되짚을 수 없다. "매월 말일" 은
+   * 31일로 읽히고 "매주 목" 은 날짜 지정으로 읽힌다. 규칙을 아는 경우에는
+   * 추측하지 않는다. 바뀔 때 다시 읽히도록 부모가 key 로 remount 한다.
+   */
+  initialRule?: string | null;
+  /** 규칙이 바뀔 때마다 알려준다. 즐겨찾기 저장이 이 값을 담는다. */
+  onRuleChange?: (rule: ParticipationRule | null) => void;
 }
 
 export default function ParticipationStartRule({
   scheduledDate,
   value,
   onChange,
+  initialRule,
+  onRuleChange,
 }: Props) {
+  // 즐겨찾기에서 규칙을 그대로 받았으면 그걸 쓴다. 추측보다 정확하다.
+  const seeded = decodeRule(initialRule);
+
   // 기존 일정을 수정할 때는 저장된 값에서 규칙을 되짚는다.
   // 전 달 + 해당 일자로 맞아떨어지면 "매월", 아니면 "직접".
   const [mode, setMode] = useState<Mode>(() => {
+    if (seeded) return seeded.mode;
     if (!value) return "off";
     const d = new Date(value);
     const guess = monthlyDate(scheduledDate, d.getDate());
@@ -81,13 +173,13 @@ export default function ParticipationStartRule({
     return sameMonth ? "monthly" : "custom";
   });
   const [day, setDay] = useState<MonthDay>(() =>
-    value ? new Date(value).getDate() : DEFAULT_DAY,
+    seeded ? seeded.day : value ? new Date(value).getDate() : DEFAULT_DAY,
   );
   const [weekday, setWeekday] = useState(() =>
-    value ? new Date(value).getDay() : 0,
+    seeded ? seeded.weekday : value ? new Date(value).getDay() : 0,
   );
   const [hour, setHour] = useState(() =>
-    value ? new Date(value).getHours() : DEFAULT_HOUR,
+    seeded ? seeded.hour : value ? new Date(value).getHours() : DEFAULT_HOUR,
   );
   // 펼친 상태인지. 다 고르고 "완료" 를 누르면 접혀서 한 줄 요약만 남는다.
   // 접혀 있어야 "설정이 끝났다" 가 눈에 보인다.
@@ -127,6 +219,13 @@ export default function ParticipationStartRule({
     // value 를 의존성에 넣으면 부모가 돌려준 값으로 다시 돌아 루프가 된다.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [resolvedIso]);
+
+  // 즐겨찾기 저장이 담을 수 있도록 규칙 자체도 올려보낸다.
+  const encoded = encodeRule(mode, day, weekday, hour);
+  useEffect(() => {
+    onRuleChange?.(encoded);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [encoded]);
 
   const summaryText =
     mode === "off"

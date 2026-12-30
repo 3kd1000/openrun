@@ -26,7 +26,7 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class ScheduleTemplateService {
 
-    private static final int MAX_TEMPLATES_PER_TYPE = 3;
+    private static final int MAX_TEMPLATES_PER_TYPE = 5;
     private static final Pattern PATTERN_REGEX = Pattern.compile(
             "^매달 ([1-9]|[12][0-9]|3[01])일 ([01][0-9]|2[0-3]):([0-5][0-9])$"
     );
@@ -121,7 +121,9 @@ public class ScheduleTemplateService {
                 request.getRegion(),
                 request.getMatchType(),
                 request.getNumberOfCourts(),
-                request.getParticipationStartPattern()
+                request.getParticipationStartPattern(),
+                request.getStartTime(),
+                request.getParticipationRule()
         );
 
         log.info("템플릿 수정 완료 - userId: {}, templateId: {}, templateName: {}",
