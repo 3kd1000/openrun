@@ -11,7 +11,6 @@ import com.example.openrunapi.domain.schedule.model.dto.CourtSuggestionResponse;
 import com.example.openrunapi.domain.schedule.model.dto.CreateScheduleRequest;
 import com.example.openrunapi.domain.schedule.model.dto.UpdateScheduleRequest;
 import com.example.openrunapi.domain.schedule.model.dto.ScheduleResponse;
-import com.example.openrunapi.domain.schedule.model.dto.UpdateSchedulePinnedRequest;
 import com.example.openrunapi.domain.schedule.model.dto.ScheduleCursorResponse;
 import com.example.openrunapi.domain.schedule.model.dto.CreatePublicScheduleRequest;
 import com.example.openrunapi.domain.schedule.model.dto.PublicScheduleResponse;
@@ -174,20 +173,6 @@ public class ScheduleController {
         Long userId = requireUserId(userDetails);
         scheduleService.deleteSchedule(scheduleId, userId);
         return ResponseEntity.noContent().build();
-    }
-
-    /**
-     * 일정 PIN(공지성 고정) 설정/해제 - 운영진 이상
-     */
-    @PatchMapping("/{scheduleId}/pinned")
-    public ResponseEntity<ScheduleResponse> updatePinned(
-            @PathVariable Long scheduleId,
-            @AuthenticationPrincipal UserDetails userDetails,
-            @RequestBody(required = false) UpdateSchedulePinnedRequest request
-    ) {
-        Long userId = requireUserId(userDetails);
-        ScheduleResponse response = scheduleService.updatePinned(scheduleId, request, userId);
-        return ResponseEntity.ok(response);
     }
 
     /**

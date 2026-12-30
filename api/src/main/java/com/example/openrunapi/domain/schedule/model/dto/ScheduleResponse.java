@@ -37,7 +37,6 @@ public class ScheduleResponse {
     private final String matchType;
     private final Boolean isDrawValid;
     private final LocalDateTime drawCreatedAt;
-    private final Boolean pinned;
     private final Integer durationMinutes;
     private final Integer numberOfCourts;
     private final LocalDateTime createdAt;
@@ -87,7 +86,6 @@ public class ScheduleResponse {
         this.matchType = schedule.getMatchType() != null ? schedule.getMatchType().name() : null;
         this.isDrawValid = schedule.getIsDrawValid();
         this.drawCreatedAt = schedule.getDrawCreatedAt();
-        this.pinned = Boolean.TRUE.equals(schedule.getPinned());
         this.durationMinutes = schedule.getDurationMinutes() != null ? schedule.getDurationMinutes() : 120;
         this.numberOfCourts = schedule.getNumberOfCourts();
         this.createdAt = schedule.getCreatedAt();

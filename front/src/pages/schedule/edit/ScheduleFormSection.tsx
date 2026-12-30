@@ -26,11 +26,17 @@ import {
   StepGroup,
 } from "../../../components/openrun/step-block";
 import ParticipationStartRule from "../../../components/openrun/participation-start-rule";
+import SchedulePresets, {
+  type PresetPayload,
+} from "../../../components/openrun/schedule-presets";
 
 // native select에 Input(h-9)과 동일한 높이/스타일 적용
 
 // 시간 옵션 생성 (정시만, 00시부터 23시까지)
 /** "1,6" 처럼 이어붙인 코트 번호가 몇 개인지. 비어 있으면 코트 1면으로 본다. */
+// 최대 정원 칩. 2명(단식 한 경기) ~ 16명(대진 생성기가 다루는 최대).
+const CAPACITY_CHOICES = Array.from({ length: 15 }, (_, i) => i + 2);
+
 const countCourts = (courtNo: string | null | undefined) => {
   const n = (courtNo ?? "").split(",").filter((x) => x.trim()).length;
   return n || 1;
@@ -160,6 +166,22 @@ export const ScheduleFormSection: React.FC<ScheduleFormSectionProps> = ({
     region: initialData?.region || "",
   });
 
+  /** 즐겨찾기를 폼에 푼다. 코트가 정해지므로 번호 단계를 열어 눈에 띄게 한다. */
+  const applyPreset = (p: PresetPayload) => {
+    setFormData((prev) => ({
+      ...prev,
+      courtVenue: p.courtVenue,
+      courtNo: p.courtNo,
+      title: p.title || prev.title,
+      courtName: buildCourtName(p.courtVenue, p.courtNo, p.title || prev.title),
+      maxCapacity: p.maxCapacity ?? prev.maxCapacity,
+      cost: p.cost ?? prev.cost,
+      matchType: (p.matchType as MatchType) ?? prev.matchType,
+      numberOfCourts: p.numberOfCourts ?? prev.numberOfCourts,
+    }));
+    setActiveStep(p.courtNo ? null : "no");
+  };
+
   // 지역은 더 이상 화면에서 입력받지 않는다(공개일정 제거). 기존 값만 그대로 보존한다.
   const [regionDepth1] = useState(() => {
     const r = initialData?.region || "";
@@ -279,6 +301,14 @@ export const ScheduleFormSection: React.FC<ScheduleFormSectionProps> = ({
   const timeOptions = generateTimeOptions();
 
   // 코트 수를 비워두면 대진 생성기가 쓰는 값. getGamesPerRound() 와 같은 식이다.
+  // 칩에 없는 정원(18, 20, 30 …)이면 직접 입력으로 보여준다.
+  // 코트 수에 따라 정원이 자동으로 바뀌다가 칩 범위를 벗어나는 경우
+  // (코트 5개 → 20명)도 여기서 같이 걸린다. 그렇지 않으면 아무 칩도
+  // 안 골라진 것처럼 보인다.
+  const [capacityManualPicked, setCapacityManualPicked] = useState(false);
+  const capacityManual =
+    capacityManualPicked || !CAPACITY_CHOICES.includes(formData.maxCapacity);
+
   const autoCourts = Math.floor((formData.maxCapacity || 0) / 4) || 1;
 
   return (
@@ -287,6 +317,24 @@ export const ScheduleFormSection: React.FC<ScheduleFormSectionProps> = ({
         <div className="mb-4 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">
           {error}
         </div>
+      )}
+
+      {/* 즐겨찾기. 매번 코트·정원·비용을 다시 고르는 게 번거로워서, 자주 쓰는
+          조합을 통째로 저장해 두고 한 번에 푼다. 수정 화면에서는 이미 값이
+          채워져 있으므로 띄우지 않는다. */}
+      {mode === "create" && (
+        <SchedulePresets
+          source={{
+            courtVenue: formData.courtVenue,
+            courtNo: formData.courtNo,
+            title: formData.title ?? "",
+            maxCapacity: formData.maxCapacity,
+            cost: formData.cost,
+            matchType: formData.matchType ?? null,
+            numberOfCourts: formData.numberOfCourts,
+          }}
+          onApply={applyPreset}
+        />
       )}
 
       {/* 1 → 3단계: 언제 / 어디서 / 몇 번.
@@ -412,24 +460,44 @@ export const ScheduleFormSection: React.FC<ScheduleFormSectionProps> = ({
         />
       </div>
 
-      {/* 최대 정원 */}
-      <div className="flex gap-2 mb-2">
-        <div className="flex-1 min-w-0 space-y-1.5">
-          <Label className="text-xs text-muted-foreground">최대 정원 *</Label>
-          <Input
-            type="number"
-            value={formData.maxCapacity}
-            onChange={(e) =>
-              setFormData({
-                ...formData,
-                maxCapacity: parseInt(e.target.value),
-              })
-            }
-            min="1"
-            required
-          />
-        </div>
-      </div>
+      {/* 최대 정원.
+          2~16명을 칩으로 깔아둔다. 16은 대진 생성기가 다루는 최대 인원이고,
+          2는 단식 한 경기다. 운영 데이터에서 4명 228건(72%) · 8명 63건(20%) 으로
+          둘이 92%지만, 18·20·30 같은 값도 6건 있어서 직접 입력은 남겨둔다. */}
+      <ChipField label="최대 정원 *" hint="대진 생성은 16명까지">
+        {capacityManual ? (
+          <div className="w-36">
+            <Input
+              type="number"
+              value={formData.maxCapacity}
+              onChange={(e) =>
+                setFormData({
+                  ...formData,
+                  maxCapacity: parseInt(e.target.value),
+                })
+              }
+              min="1"
+              autoFocus
+              required
+            />
+          </div>
+        ) : (
+          <>
+            {CAPACITY_CHOICES.map((n) => (
+              <Chip
+                key={n}
+                selected={formData.maxCapacity === n}
+                onClick={() => setFormData({ ...formData, maxCapacity: n })}
+              >
+                {n}
+              </Chip>
+            ))}
+            <Chip selected={false} onClick={() => setCapacityManualPicked(true)}>
+              직접 입력
+            </Chip>
+          </>
+        )}
+      </ChipField>
 
       {/* ── 클럽 일정 설정 (클럽 전용) ── */}
       {!isPublicSchedule && (

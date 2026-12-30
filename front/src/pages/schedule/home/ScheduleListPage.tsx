@@ -9,7 +9,6 @@ import React, {
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { format } from "date-fns";
 import { CalendarDays, List, Calendar } from "lucide-react";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
@@ -38,30 +37,25 @@ type ViewMode = "calendar" | "list";
 type ScheduleMode = "club" | "personal";
 type CapacityFilter = "all" | "available" | "full" | "participated";
 
-// 정원 필터 스타일 매핑
-const capacityFilterStyles: Record<CapacityFilter, { base: string; active: string; label: string }> = {
-  // 안 고른 상태는 전부 같은 옅은 바탕이라 "지금 뭐가 켜져 있나" 가 한눈에 보인다.
-  // 색은 고른 순간에만 의미를 갖는다: 마감은 붉게, 신청완료는 주색.
-  all: {
-    base: "bg-muted border-border text-foreground hover:bg-accent",
-    active: "bg-secondary text-white border-secondary",
-    label: "전체",
-  },
-  available: {
-    base: "bg-muted border-border text-foreground hover:bg-accent",
-    active: "bg-foreground text-white border-foreground",
-    label: "신청 가능",
-  },
-  full: {
-    base: "bg-muted border-border text-foreground hover:bg-accent",
-    active: "bg-rose-500 text-white border-rose-500",
-    label: "마감/초과",
-  },
-  participated: {
-    base: "bg-muted border-border text-foreground hover:bg-accent",
-    active: "bg-primary text-white border-primary",
-    label: "신청완료",
-  },
+// 선택 컨트롤(정원 필터 · 보기 전환)의 공통 색 규칙.
+//
+// 꽉 찬 색은 "누르면 뭔가 일어나는 것"(빠른 신청 / 일정 등록)에만 쓴다.
+// 선택 상태는 테두리 + 옅은 바탕 + 글씨 굵기로만 표현해서, 같은 줄에 있는
+// 액션 버튼과 역할이 한눈에 구분되게 한다.
+//
+// 전에는 필터마다 고른 색이 달랐는데(전체=남색, 마감=빨강, 신청완료=초록)
+// 화면이 알록달록해지는 데다 "일정 등록"과 "전체"가 같은 남색이라 성격이
+// 다른 둘이 똑같아 보였다.
+const selectIdle =
+  "border-2 border-border bg-white text-muted-foreground hover:border-primary/50 hover:text-foreground";
+const selectPicked =
+  "border-2 border-primary bg-accent text-primary font-bold hover:bg-accent";
+
+const capacityFilterLabels: Record<CapacityFilter, string> = {
+  all: "전체",
+  available: "신청 가능",
+  full: "마감/초과",
+  participated: "신청완료",
 };
 
 const ScheduleListPage: React.FC = () => {
@@ -721,18 +715,24 @@ const ScheduleListPage: React.FC = () => {
       <div className="sticky top-[48px] max-[768px]:top-[42px] max-[425px]:top-[40px] max-[359px]:top-[36px] z-[99] bg-background px-4 pb-3 pt-2 shadow-sm">
         {/* 클럽일정만 쓴다. 개인일정 탭은 화면에서 뺐다(코드 경로는 /schedules/my 로 남겨둠). */}
 
-        {/* 액션 줄. 둘 다 모달/화면 전환을 일으키는 같은 성격이라 나란히 둔다. */}
-        <div className="grid grid-cols-2 gap-2">
+        {/* 액션 + 보기 전환을 한 줄에.
+            아래 정원 필터와 같은 4칸 그리드에 같은 gap을 써서 칸 경계가 위아래로
+            정확히 맞는다. 보기 전환은 버튼 두 개 폭(2칸)을 차지해 오른쪽 끝이
+            필터 줄 오른쪽 끝과 떨어진다. 스티키가 3줄에서 2줄로 줄어
+            아래 캘린더/리스트 영역이 그만큼 넓어진다.
+            보기 전환을 스티키 밖으로 빼면 리스트뷰에서 위로 스크롤할 때 과거
+            일정이 앞에 붙으면서 토글이 밀려 올라가 영영 닿지 않는다. */}
+        <div className="grid grid-cols-4 gap-1.5">
           {scheduleMode === "club" && (
             <>
               <Button
-                className="h-10 w-full bg-primary hover:bg-primary/90 text-white"
+                className="h-10 w-full min-w-0 px-1 bg-primary hover:bg-primary/90 text-white"
                 onClick={() => setShowJoinModal(true)}
               >
                 빠른 신청
               </Button>
               <Button
-                className="h-10 w-full bg-secondary hover:bg-secondary/90 text-white"
+                className="h-10 w-full min-w-0 px-1 bg-secondary hover:bg-secondary/90 text-white"
                 onClick={() => {
                   const dateStr = selectedDate ? format(selectedDate, "yyyy-MM-dd") : "";
                   const params = new URLSearchParams();
@@ -745,10 +745,31 @@ const ScheduleListPage: React.FC = () => {
               </Button>
             </>
           )}
+          {([
+            { mode: "calendar" as ViewMode, label: "캘린더", Icon: Calendar },
+            { mode: "list" as ViewMode, label: "리스트", Icon: List },
+          ]).map(({ mode, label, Icon }) => {
+            const isActive = viewMode === mode;
+            return (
+              <Button
+                key={mode}
+                variant="outline"
+                aria-pressed={isActive}
+                className={cn(
+                  "h-10 w-full min-w-0 gap-1.5 px-1",
+                  isActive ? selectPicked : selectIdle
+                )}
+                onClick={() => handleViewModeChange(mode)}
+              >
+                <Icon size={15} />
+                {label}
+              </Button>
+            );
+          })}
         </div>
 
         {/* 필터 영역 */}
-        <div className="mt-3 flex flex-col gap-2">
+        <div className="mt-2 flex flex-col gap-2">
           {/* 날짜 필터 배너 */}
           {filterDate && viewMode === "list" && (
             <div className="flex items-center justify-between rounded-lg bg-primary/10 px-3 py-2">
@@ -771,18 +792,18 @@ const ScheduleListPage: React.FC = () => {
             <div className="grid grid-cols-4 gap-1.5">
               {(["all", "available", "full", "participated"] as CapacityFilter[]).map((filter) => {
                 const isActive = capacityFilter === filter;
-                const styles = capacityFilterStyles[filter];
                 return (
                   <Button
                     key={filter}
                     variant="outline"
+                    aria-pressed={isActive}
                     className={cn(
-                      "h-10 w-full min-w-0 border px-1",
-                      isActive ? styles.active : styles.base
+                      "h-10 w-full min-w-0 px-1",
+                      isActive ? selectPicked : selectIdle
                     )}
                     onClick={() => setCapacityFilter(filter)}
                   >
-                    {styles.label}
+                    {capacityFilterLabels[filter]}
                   </Button>
                 );
               })}
@@ -790,25 +811,6 @@ const ScheduleListPage: React.FC = () => {
           )}
         </div>
 
-        {/* 보기 전환. 영향 범위가 가장 작은 컨트롤이라 맨 아래, 오른쪽에 둔다.
-            바로 밑 내용의 생김새만 바꾸고 데이터는 그대로다.
-            스티키 블록 밖으로 빼면 리스트뷰에서 위로 스크롤할 때 과거 일정이
-            앞에 붙으면서 토글이 계속 밀려 올라가 영영 닿지 않는다.
-            여기가 스티키 안이면서 내용 바로 위인 자리다. */}
-        <div className="mt-2 flex justify-end">
-          <Tabs value={viewMode} onValueChange={handleViewModeChange}>
-            <TabsList className="h-9">
-              <TabsTrigger value="calendar" className="gap-1.5 px-3">
-                <Calendar size={15} />
-                캘린더
-              </TabsTrigger>
-              <TabsTrigger value="list" className="gap-1.5 px-3">
-                <List size={15} />
-                리스트
-              </TabsTrigger>
-            </TabsList>
-          </Tabs>
-        </div>
       </div>
 
       {/* 콘텐츠 영역 */}

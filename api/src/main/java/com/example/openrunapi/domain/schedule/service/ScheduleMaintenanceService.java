@@ -5,22 +5,22 @@ import com.example.openrunapi.domain.batch.service.BatchJobHistoryService;
 import com.example.openrunapi.domain.club.model.Club;
 import com.example.openrunapi.domain.club.repository.ClubMemberRepository;
 import com.example.openrunapi.domain.club.repository.ClubRepository;
-import com.example.openrunapi.domain.schedule.model.Schedule;
 import com.example.openrunapi.domain.schedule.repository.ScheduleRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.LocalDateTime;
-import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
 /**
  * 일정 유지보수 배치 서비스
- * - 과거 일정의 pinned 자동 OFF
+ * - 클럽별 활동 요약(일정 수, 참가자 수)과 ACTIVE 멤버 수 갱신
+ *
+ * 원래는 "과거 일정의 pinned 자동 OFF" 가 주 작업이었다. 일정 고정 기능을
+ * 걷어내면서 그 절반이 통째로 사라졌고, 남은 건 클럽 활동 요약 갱신뿐이다.
  */
 @Slf4j
 @Service
@@ -33,43 +33,6 @@ public class ScheduleMaintenanceService {
     private final ClubRepository clubRepository;
     private final ClubMemberRepository clubMemberRepository;
     private final BatchJobHistoryService batchJobHistoryService;
-
-    /**
-     * 매일 KST 새벽 3시 (= UTC 18시) 실행
-     * 과거 일정의 고정 플래그를 자동으로 OFF
-     *
-     * @return [처리 일정 수, 고정 해제 수]
-     */
-    @Transactional
-    public int[] disableExpiredScheduleFeatures() {
-        log.info("[배치 시작] 과거 일정 플래그 자동 OFF 작업 시작");
-
-        LocalDateTime now = LocalDateTime.now(ZoneId.of("Asia/Seoul"));
-        log.info("현재 시각 (KST): {}", now);
-
-        List<Schedule> expiredSchedules = scheduleRepository.findExpiredSchedulesWithActiveFlags(now);
-
-        if (expiredSchedules.isEmpty()) {
-            log.info("[배치 완료] 처리할 과거 일정 없음");
-            return new int[]{0, 0};
-        }
-
-        log.info("[배치 진행] 처리 대상 일정 수: {}", expiredSchedules.size());
-
-        int pinnedCount = 0;
-
-        for (Schedule schedule : expiredSchedules) {
-            if (Boolean.TRUE.equals(schedule.getPinned())) {
-                schedule.updatePinned(false);
-                pinnedCount++;
-                log.debug("일정 ID {} - 고정 해제", schedule.getId());
-            }
-        }
-        scheduleRepository.saveAll(expiredSchedules);
-        log.info("[배치 완료] 처리 완료 - 고정 해제: {}건", pinnedCount);
-
-        return new int[]{expiredSchedules.size(), pinnedCount};
-    }
 
     /**
      * 클럽별 활동 요약(일정 수, 참가자 수) 및 멤버 수를 계산하여 저장
@@ -137,13 +100,12 @@ public class ScheduleMaintenanceService {
         BatchJobHistory history = batchJobHistoryService.startJob(JOB_NAME);
 
         try {
-            int[] scheduleStats = disableExpiredScheduleFeatures();
             int clubCount = updateClubActivitySummaries();
 
             // 성공 기록
             String summary = String.format(
-                    "{\"expiredSchedules\":%d,\"pinnedOff\":%d,\"clubsUpdated\":%d}",
-                    scheduleStats[0], scheduleStats[1], clubCount
+                    "{\"clubsUpdated\":%d}",
+                    clubCount
             );
             batchJobHistoryService.markSuccess(history.getId(), summary);
 
@@ -162,7 +124,7 @@ public class ScheduleMaintenanceService {
      */
     @Transactional
     public String executeNow() {
-        log.info("[수동 실행] 과거 일정 플래그 자동 OFF 작업 수동 실행");
+        log.info("[수동 실행] 클럽 활동 요약 갱신 수동 실행");
         return executeBatch();
     }
 }

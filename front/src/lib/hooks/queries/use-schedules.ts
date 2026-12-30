@@ -8,7 +8,6 @@ import {
   createSchedule,
   updateSchedule,
   deleteSchedule,
-  updateSchedulePinned,
   getMySchedules,
 } from "@/lib/api/schedule-service";
 import type { CreateScheduleRequest } from "@/lib/types/schedule";
@@ -124,25 +123,6 @@ export function useDeleteSchedule() {
     mutationFn: (scheduleId: number) => deleteSchedule(scheduleId),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: scheduleKeys.all });
-    },
-  });
-}
-
-export function useUpdateSchedulePinned() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: ({
-      scheduleId,
-      pinned,
-    }: {
-      scheduleId: number;
-      pinned: boolean;
-    }) => updateSchedulePinned(scheduleId, pinned),
-    onSuccess: (_, { scheduleId }) => {
-      queryClient.invalidateQueries({
-        queryKey: scheduleKeys.detail(scheduleId),
-      });
-      queryClient.invalidateQueries({ queryKey: scheduleKeys.lists() });
     },
   });
 }

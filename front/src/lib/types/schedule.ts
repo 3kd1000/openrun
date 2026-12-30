@@ -14,7 +14,6 @@ export interface Schedule {
   scheduledAt: string;
   durationMinutes?: number;
   numberOfCourts?: number | null;
-  pinned?: boolean;
   maxCapacity: number;
   currentParticipants: number;
   cost?: number;
