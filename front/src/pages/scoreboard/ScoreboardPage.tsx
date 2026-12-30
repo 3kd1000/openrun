@@ -833,17 +833,17 @@ const ScoreboardPage: React.FC = () => {
                           <span className="px-1.5 py-0.5 rounded text-xs font-semibold bg-amber-500 text-white ml-1">무승부</span>
                         )}
                       </div>
-                      <div className="flex items-center gap-2 p-2 bg-[var(--color-bg-secondary)] rounded max-md:gap-0.5 max-md:p-1">
+                      <div className="flex items-center gap-1.5 max-md:gap-1">
                         <div
                           className={cn(
-                            "flex-1 flex items-center gap-1 px-2 py-1 rounded bg-white transition-colors max-md:px-1 max-md:py-0.5 max-md:gap-0.5 max-md:min-w-0",
-                            completed && match.result === "TEAM_A_WIN" && "bg-[var(--color-emerald-light)] border-l-[3px] border-l-[var(--color-emerald)]",
-                            isDraw && "bg-amber-100 border-l-[3px] border-l-amber-500",
-                            completed && match.result === "TEAM_B_WIN" && "border-l-[3px] border-l-transparent"
+                            "flex-1 min-w-0 flex items-center gap-1.5 px-1.5 py-1.5 rounded-lg bg-white border border-border transition-colors max-md:gap-1",
+                            completed && match.result === "TEAM_A_WIN" && "bg-[var(--color-emerald-light)] border-[var(--color-emerald)]",
+                            isDraw && "bg-amber-100 border-amber-500",
+                            
                           )}
                         >
                           <span className={cn(
-                            "flex-1 font-medium whitespace-nowrap overflow-hidden text-ellipsis min-w-0",
+                            "flex-1 min-w-0 flex items-center gap-1 overflow-hidden whitespace-nowrap text-sm font-medium leading-none",
                             completed && match.result === "TEAM_A_WIN" && "text-[var(--color-emerald-dark)] font-bold",
                             isDraw && "text-amber-800 font-bold"
                           )}>
@@ -854,7 +854,7 @@ const ScoreboardPage: React.FC = () => {
                           {completed &&
                             match.teamAScore !== undefined &&
                             match.teamBScore !== undefined && (
-                              <span className="font-bold text-[var(--color-text-secondary)] px-1 py-0.5 min-w-[24px] text-center shrink-0 bg-[var(--color-bg-tertiary)] rounded max-md:min-w-[20px]">
+                              <span className="shrink-0 min-w-[18px] text-center text-[15px] font-extrabold tabular-nums text-[var(--color-text-secondary)]">
                                 {match.teamAScore}
                               </span>
                             )}
@@ -862,21 +862,21 @@ const ScoreboardPage: React.FC = () => {
                         <div className="text-[var(--color-text-tertiary)] px-1 font-bold max-[359px]:px-0.5 shrink-0">VS</div>
                         <div
                           className={cn(
-                            "flex-1 flex items-center gap-1 px-2 py-1 rounded bg-white transition-colors max-md:px-1 max-md:py-0.5 max-md:gap-0.5 max-md:min-w-0",
-                            completed && match.result === "TEAM_B_WIN" && "bg-[var(--color-emerald-light)] border-l-[3px] border-l-[var(--color-emerald)]",
-                            isDraw && "bg-amber-100 border-l-[3px] border-l-amber-500",
-                            completed && match.result === "TEAM_A_WIN" && "border-l-[3px] border-l-transparent"
+                            "flex-1 min-w-0 flex items-center gap-1.5 px-1.5 py-1.5 rounded-lg bg-white border border-border transition-colors max-md:gap-1",
+                            completed && match.result === "TEAM_B_WIN" && "bg-[var(--color-emerald-light)] border-[var(--color-emerald)]",
+                            isDraw && "bg-amber-100 border-amber-500",
+                            
                           )}
                         >
                           {completed &&
                             match.teamAScore !== undefined &&
                             match.teamBScore !== undefined && (
-                              <span className="font-bold text-[var(--color-text-secondary)] px-1 py-0.5 min-w-[24px] text-center shrink-0 bg-[var(--color-bg-tertiary)] rounded max-md:min-w-[20px]">
+                              <span className="shrink-0 min-w-[18px] text-center text-[15px] font-extrabold tabular-nums text-[var(--color-text-secondary)]">
                                 {match.teamBScore}
                               </span>
                             )}
                           <span className={cn(
-                            "flex-1 font-medium whitespace-nowrap overflow-hidden text-ellipsis min-w-0",
+                            "flex-1 min-w-0 flex items-center gap-1 overflow-hidden whitespace-nowrap text-sm font-medium leading-none",
                             completed && match.result === "TEAM_B_WIN" && "text-[var(--color-emerald-dark)] font-bold",
                             isDraw && "text-amber-800 font-bold"
                           )}>
@@ -1074,34 +1074,34 @@ const ScoreboardPage: React.FC = () => {
                               {match.clubName}
                             </span>
                           </div>
-                          <div className="flex items-center gap-2 p-2 bg-muted rounded max-md:gap-0.5 max-md:p-1">
+                          <div className="flex items-center gap-1.5 max-md:gap-1">
                             <div
                               className={cn(
-                                "flex-1 flex items-center gap-1 px-2 py-1 rounded bg-white transition-colors max-md:px-1 max-md:py-0.5 max-md:gap-0.5 max-md:min-w-0",
-                                match.result === "TEAM_A_WIN" && "bg-[#f0fff4] border-l-[3px] border-l-[#28a745]",
-                                match.result === "TEAM_B_WIN" && "bg-[#fff5f5] border-l-[3px] border-l-destructive opacity-90"
+                                "flex-1 min-w-0 flex items-center gap-1.5 px-1.5 py-1.5 rounded-lg bg-white border border-border transition-colors max-md:gap-1",
+                                match.result === "TEAM_A_WIN" && "bg-[#f0fff4] border-[#28a745]",
+                                match.result === "TEAM_B_WIN" && "bg-[#fff5f5] border-destructive opacity-90"
                               )}
                             >
                               <span className={cn(
-                                "flex-1 font-medium whitespace-nowrap overflow-hidden text-ellipsis min-w-0",
+                                "flex-1 min-w-0 flex items-center gap-1 overflow-hidden whitespace-nowrap text-sm font-medium leading-none",
                                 match.result === "TEAM_A_WIN" && "text-[#28a745] font-bold"
                               )}>
                                 {renderPlayerName(match.teamAPlayer1Name)}
                                 {match.teamAPlayer2Name && <> {renderPlayerName(match.teamAPlayer2Name)}</>}
                               </span>
-                              <span className="font-bold text-muted-foreground px-1 py-0.5 min-w-[24px] text-center shrink-0 bg-gray-200 rounded max-md:min-w-[20px]">{match.teamAScore}</span>
+                              <span className="shrink-0 min-w-[18px] text-center text-[15px] font-extrabold tabular-nums text-muted-foreground">{match.teamAScore}</span>
                             </div>
-                            <div className="text-muted-foreground px-1 font-bold max-[359px]:px-0.5 shrink-0">VS</div>
+                            <div className="shrink-0 px-0.5 text-[10.5px] font-bold text-muted-foreground">VS</div>
                             <div
                               className={cn(
-                                "flex-1 flex items-center gap-1 px-2 py-1 rounded bg-white transition-colors max-md:px-1 max-md:py-0.5 max-md:gap-0.5 max-md:min-w-0",
-                                match.result === "TEAM_B_WIN" && "bg-[#f0fff4] border-l-[3px] border-l-[#28a745]",
-                                match.result === "TEAM_A_WIN" && "bg-[#fff5f5] border-l-[3px] border-l-destructive opacity-90"
+                                "flex-1 min-w-0 flex items-center gap-1.5 px-1.5 py-1.5 rounded-lg bg-white border border-border transition-colors max-md:gap-1",
+                                match.result === "TEAM_B_WIN" && "bg-[#f0fff4] border-[#28a745]",
+                                match.result === "TEAM_A_WIN" && "bg-[#fff5f5] border-destructive opacity-90"
                               )}
                             >
-                              <span className="font-bold text-muted-foreground px-1 py-0.5 min-w-[24px] text-center shrink-0 bg-gray-200 rounded max-md:min-w-[20px]">{match.teamBScore}</span>
+                              <span className="shrink-0 min-w-[18px] text-center text-[15px] font-extrabold tabular-nums text-muted-foreground">{match.teamBScore}</span>
                               <span className={cn(
-                                "flex-1 font-medium whitespace-nowrap overflow-hidden text-ellipsis min-w-0",
+                                "flex-1 min-w-0 flex items-center gap-1 overflow-hidden whitespace-nowrap text-sm font-medium leading-none",
                                 match.result === "TEAM_B_WIN" && "text-[#28a745] font-bold"
                               )}>
                                 {renderPlayerName(match.teamBPlayer1Name)}
