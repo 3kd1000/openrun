@@ -33,7 +33,7 @@ interface Props {
   onSuccess: () => void;
 }
 
-type DrawType = "AA" | "AB" | "SEED" | "MANUAL";
+type DrawType = "AA" | "AB" | "SEED" | "MANUAL" | "ARRIVAL";
 
 const DrawCreateModal: React.FC<Props> = ({
   scheduleId,
@@ -59,6 +59,24 @@ const DrawCreateModal: React.FC<Props> = ({
         .map((p) => p.id),
     [localParticipants]
   );
+
+  /**
+   * 도착 체크인을 한 참가자를 도착 순서대로.
+   *
+   * 선착순 대진의 명단이다. 다만 화면에 보여주기 위한 것일 뿐, 실제 대진은
+   * 서버가 DB 의 도착 순서를 직접 읽어서 짠다. 요청 DTO 가 회원과 게스트를
+   * 따로 담아 변환 시 게스트를 뒤에 붙이는 탓에, 프론트가 순서를 실어 보내면
+   * 중간에 도착한 게스트가 맨 뒤로 밀려 게임 수가 틀어지기 때문이다.
+   */
+  const arrivalOrdered = useMemo(
+    () =>
+      localParticipants
+        .filter((p) => p.status === "CONFIRMED" && p.arrivalOrder != null)
+        .sort((a, b) => (a.arrivalOrder ?? 0) - (b.arrivalOrder ?? 0)),
+    [localParticipants]
+  );
+  /** 선착순 대진표가 있는 인원수. 8명은 휴식이 없어 기존 AA 8인 표를 쓴다. */
+  const arrivalSupported = arrivalOrdered.length === 8 || arrivalOrdered.length === 9;
 
   const [drawType, setDrawType] = useState<DrawType>("AA");
   const [loading, setLoading] = useState(false);
@@ -230,6 +248,14 @@ const DrawCreateModal: React.FC<Props> = ({
       setGroupB([]);
       setSeedPlayers([]);
       setNormalPlayers([]);
+    } else if (drawType === "ARRIVAL") {
+      // 명단과 순서가 도착 체크인으로 이미 정해져 있어 고를 것이 없다.
+      setConfirmedGroup([]);
+      setWaitingGroup([]);
+      setGroupA([]);
+      setGroupB([]);
+      setSeedPlayers([]);
+      setNormalPlayers([]);
     }
   }, [drawType, localParticipants, confirmedPIds]);
 
@@ -389,7 +415,9 @@ const DrawCreateModal: React.FC<Props> = ({
     }
 
     let totalPlayers = 0;
-    if (drawType === "AA") {
+    if (drawType === "ARRIVAL") {
+      totalPlayers = arrivalOrdered.length;
+    } else if (drawType === "AA") {
       totalPlayers = confirmedGroup.length;
     } else if (drawType === "AB") {
       totalPlayers = groupA.length + groupB.length;
@@ -412,7 +440,21 @@ const DrawCreateModal: React.FC<Props> = ({
 
       let requestWithIds: CreateDrawRequestWithIds;
 
-      if (drawType === "AA") {
+      if (drawType === "ARRIVAL") {
+        // 명단도 순서도 서버가 DB 의 도착 체크인에서 읽는다. 여기서 보내는
+        // userIds 는 서버가 덮어쓰므로 참고용일 뿐이다.
+        requestWithIds = {
+          drawType,
+          numberOfTotalPlayer: arrivalOrdered.length,
+          userIds: arrivalOrdered.filter((p) => p.userId != null).map((p) => p.userId!),
+          guestNames: arrivalOrdered
+            .filter((p) => p.userId == null)
+            .map((p) => p.guestName || "게스트"),
+          seedUserIds: [],
+          groupAUserIds: [],
+          groupBUserIds: [],
+        };
+      } else if (drawType === "AA") {
         const participantsInGroup = confirmedGroup.map(
           (pId) => localParticipants.find((p) => p.id === pId)!
         );
@@ -582,7 +624,9 @@ const DrawCreateModal: React.FC<Props> = ({
 
   // 현재 선택된 총 인원
   const totalSelected =
-    drawType === "AA" || drawType === "MANUAL"
+    drawType === "ARRIVAL"
+      ? arrivalOrdered.length
+      : drawType === "AA" || drawType === "MANUAL"
       ? confirmedGroup.length
       : drawType === "AB"
       ? groupA.length + groupB.length
@@ -610,6 +654,8 @@ const DrawCreateModal: React.FC<Props> = ({
       );
     } else if (drawType === "MANUAL") {
       return confirmedGroup.length >= 4;
+    } else if (drawType === "ARRIVAL") {
+      return arrivalSupported;
     }
 
     return false;
@@ -668,7 +714,20 @@ const DrawCreateModal: React.FC<Props> = ({
                 {showDrawTypeInfo ? "▲" : "▼"}
               </Button>
             </div>
-            <div className="grid grid-cols-4 gap-1 max-[768px]:grid-cols-2">
+            <div className="grid grid-cols-5 gap-1 max-[768px]:grid-cols-2">
+              <Button
+                variant={drawType === "ARRIVAL" ? "default" : "outline"}
+                size="sm"
+                onClick={() => setDrawType("ARRIVAL")}
+                disabled={!arrivalSupported}
+                title={
+                  arrivalSupported
+                    ? undefined
+                    : `선착순은 도착 체크 8~9명일 때 가능합니다. (현재 ${arrivalOrdered.length}명)`
+                }
+              >
+                선착순
+              </Button>
               <Button
                 variant={drawType === "AA" ? "default" : "outline"}
                 size="sm"
@@ -708,6 +767,19 @@ const DrawCreateModal: React.FC<Props> = ({
             {/* 대진 타입 설명 (아코디언) */}
             {showDrawTypeInfo && (
               <div className="mt-2 p-3 bg-primary/5 border-l-[3px] border-l-primary rounded-md animate-[slideDown_0.2s_ease-out]">
+                {drawType === "ARRIVAL" && (
+                  <>
+                    <p className="mb-1 text-sm font-medium text-foreground leading-relaxed">
+                      도착한 순서가 그대로 번호가 됩니다. 일찍 온 사람이 더 많은 경기를 합니다.
+                    </p>
+                    <p className="text-sm font-medium text-muted-foreground">
+                      참가 인원: 8~9명 · 9명이면 1~5번이 4경기, 6~9번이 3경기
+                    </p>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      늦게 온 순서대로 앞 라운드에 쉬므로, 지각자가 들어가는 경기가 뒤로 밀립니다.
+                    </p>
+                  </>
+                )}
                 {drawType === "AA" && (
                   <>
                     <p className="mb-1 text-sm font-medium text-foreground leading-relaxed">
@@ -749,6 +821,50 @@ const DrawCreateModal: React.FC<Props> = ({
               </div>
             )}
           </div>
+
+          {/* 선착순: 고를 것이 없다. 도착 체크인 결과를 그대로 보여준다. */}
+          {drawType === "ARRIVAL" && (
+            <div className="mb-3 rounded-lg border border-border bg-muted/20 p-3">
+              {arrivalOrdered.length === 0 ? (
+                <p className="text-sm text-muted-foreground">
+                  도착 체크를 한 사람이 없습니다. 일정 상세의 <b>도착 체크</b>에서
+                  도착한 순서대로 눌러주세요.
+                </p>
+              ) : (
+                <>
+                  <p className="mb-2 text-xs text-muted-foreground">
+                    도착 순서 {arrivalOrdered.length}명
+                    {!arrivalSupported && (
+                      <span className="ml-1 text-destructive">
+                        · 선착순 대진은 8~9명만 가능합니다
+                      </span>
+                    )}
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {arrivalOrdered.map((p) => (
+                      <span
+                        key={p.id}
+                        className="inline-flex items-center gap-1 rounded-md border border-border bg-background px-2 py-1 text-sm"
+                      >
+                        <span className="flex h-4 w-4 items-center justify-center rounded-full bg-primary text-[10px] font-bold text-primary-foreground tabular-nums">
+                          {p.arrivalOrder}
+                        </span>
+                        {p.userName}
+                        {p.late && (
+                          <span className="text-[10px] font-semibold text-amber-600">지각</span>
+                        )}
+                      </span>
+                    ))}
+                  </div>
+                  {arrivalOrdered.length === 9 && (
+                    <p className="mt-2 text-xs text-muted-foreground">
+                      1~5번 4경기 / 6~9번 3경기. 라운드마다 한 명이 쉽니다.
+                    </p>
+                  )}
+                </>
+              )}
+            </div>
+          )}
 
           {/* AA 타입: 참가자/대기열 관리 */}
           {drawType === "AA" && (

@@ -24,8 +24,14 @@ public class ParticipantResponse {
     private final boolean asGuest;
     private final List<String> awardTypes;  // 수상 타입 목록 (ATTENDANCE, POINTS, BOOKING)
 
+    /** 도착 순서(1~). 체크인 전이면 null. 신청 순서인 position 과 다른 값이다. */
+    private final Integer arrivalOrder;
+
+    /** 지각 여부. 참가 승점 1점이 여기 걸린다. */
+    private final boolean late;
+
     // JPQL용 생성자 (awardTypes 없이, guestName 포함)
-    public ParticipantResponse(Long id, Long scheduleId, Long userId, String userName, String guestName, String status, Integer position, LocalDateTime joinedAt, boolean asGuest) {
+    public ParticipantResponse(Long id, Long scheduleId, Long userId, String userName, String guestName, String status, Integer position, LocalDateTime joinedAt, boolean asGuest, Integer arrivalOrder, boolean late) {
         this.id = id;
         this.scheduleId = scheduleId;
         this.userId = userId;
@@ -36,6 +42,8 @@ public class ParticipantResponse {
         this.position = position;
         this.joinedAt = joinedAt;
         this.asGuest = asGuest;
+        this.arrivalOrder = arrivalOrder;
+        this.late = late;
         this.awardTypes = List.of();
     }
 
@@ -51,6 +59,8 @@ public class ParticipantResponse {
         this.position = participant.getPosition();
         this.joinedAt = participant.getJoinedAt();
         this.asGuest = participant.isAsGuest();
+        this.arrivalOrder = participant.getArrivalOrder();
+        this.late = participant.isLate();
         this.awardTypes = List.of();
     }
 
@@ -67,6 +77,8 @@ public class ParticipantResponse {
                 .position(this.position)
                 .joinedAt(this.joinedAt)
                 .asGuest(this.asGuest)
+                .arrivalOrder(this.arrivalOrder)
+                .late(this.late)
                 .awardTypes(types)
                 .build();
     }

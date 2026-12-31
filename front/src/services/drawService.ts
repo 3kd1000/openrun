@@ -16,7 +16,7 @@ export interface DrawResponse {
   games: DrawGame[];
 }
 
-export type DrawType = "AA" | "AB" | "SEED" | "MANUAL";
+export type DrawType = "AA" | "AB" | "SEED" | "MANUAL" | "ARRIVAL";
 
 /**
  * 수동 대진 게임 정보

@@ -69,6 +69,10 @@ export interface Participant {
   joinedAt: string;
   asGuest: boolean;
   awardTypes?: string[];  // 수상 타입 목록 (ATTENDANCE, POINTS, BOOKING)
+  /** 도착 순서(1~). 체크인 전이면 null. 신청 순서인 position 과 다른 값이다. */
+  arrivalOrder?: number | null;
+  /** 지각 여부. 참가 승점 1점이 여기 걸린다. */
+  late?: boolean;
 }
 
 /**

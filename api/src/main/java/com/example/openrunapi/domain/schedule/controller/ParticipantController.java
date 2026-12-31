@@ -1,6 +1,7 @@
 package com.example.openrunapi.domain.schedule.controller;
 
 import com.example.openrunapi.domain.schedule.model.dto.BulkUpdateParticipantsRequest;
+import com.example.openrunapi.domain.schedule.model.dto.CheckInRequest;
 import com.example.openrunapi.domain.schedule.model.dto.ParticipantResponse;
 import com.example.openrunapi.domain.schedule.service.ScheduleParticipantService;
 import com.example.openrunapi.domain.user.model.dto.UserResponse;
@@ -100,5 +101,21 @@ public class ParticipantController {
         UserResponse currentUser = userService.getCurrentUser(userDetails.getUsername());
         participantService.bulkUpdateParticipants(scheduleId, request.getUserIds(), currentUser.getId());
         return ResponseEntity.ok().build();
+    }
+
+    /**
+     * 도착 체크인 일괄 갱신 (운영진 전용).
+     *
+     * 선착순 대진의 입력이다. 보낸 순서가 곧 도착 순서이고, 목록에서 빠진
+     * 참가자는 체크인이 해제된다. 갱신 후 참가자 목록 전체를 돌려준다.
+     */
+    @PutMapping("/check-in")
+    public ResponseEntity<List<ParticipantResponse>> updateCheckIns(
+            @PathVariable Long scheduleId,
+            @RequestBody CheckInRequest request,
+            @AuthenticationPrincipal UserDetails userDetails) {
+        UserResponse currentUser = userService.getCurrentUser(userDetails.getUsername());
+        return ResponseEntity.ok(
+                participantService.updateCheckIns(scheduleId, request, currentUser.getId()));
     }
 }

@@ -36,6 +36,27 @@ export const participantService = {
     return response.data;
   },
 
+  /**
+   * 도착 체크인 일괄 갱신 (운영진 전용). 갱신된 참가자 목록을 돌려준다.
+   *
+   * 한 명씩 증분으로 보내지 않고 현재 상태 전체를 보낸다. arrivals 의 순서가
+   * 곧 도착 순서이고, 목록에서 빠진 참가자는 체크인이 해제된다. 그래서
+   * 되돌리기와 순서 변경에 별도 API 가 필요 없고, 서버의 도착순서 유니크
+   * 제약과 중간 상태에서 충돌하지도 않는다.
+   *
+   * late 를 생략하면 서버가 "체크인 시각 > 모임 시작 시각"으로 추정한다.
+   */
+  updateCheckIns: async (
+    scheduleId: number,
+    arrivals: { participantId: number; late?: boolean }[]
+  ): Promise<Participant[]> => {
+    const response = await axiosInstance.put(
+      `/schedules/${scheduleId}/participants/check-in`,
+      { arrivals }
+    );
+    return response.data;
+  },
+
   // 내 참가 신청 내역 조회
   // 백엔드에서 { data: Participant | null } 형태로 반환
   getMyParticipation: async (scheduleId: number): Promise<Participant | null> => {

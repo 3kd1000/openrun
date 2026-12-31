@@ -12,6 +12,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.*;
+import java.util.concurrent.ThreadLocalRandom;
 
 @Service
 @RequiredArgsConstructor
@@ -49,6 +50,8 @@ public class DrawService {
                 return generateABMatches(request.getGroupAUserNames(), request.getGroupBUserNames(), courtCount);
             case SEED:
                 return generateSEEDMatches(request.getUserNames(),  request.getSeedUserNames(), courtCount);
+            case ARRIVAL:
+                return generateArrivalMatches(request.getUserNames(), courtCount);
             default:
                 throw new IllegalArgumentException("지원하지 않는 대진 방식입니다.");
         }
@@ -175,6 +178,61 @@ public class DrawService {
         return new DrawResponse(games);
     }
 
+    /**
+     * 선착순 대진. userNames 는 <b>도착 순서대로</b> 들어온다.
+     *
+     * 다른 방식과 달리 셔플하지 않는다. 일찍 온 사람이 앞번호를 받고, 앞번호가
+     * 더 많은 게임을 하는 것이 이 방식의 전부다. 섞으면 의미가 없어진다.
+     *
+     * 8명이면 아무도 쉬지 않아 도착 순서가 게임 수에 영향을 주지 않으므로,
+     * 손으로 다듬어져 파트너/조우 모두 최적인 기존 AA 8인 표를 그대로 쓴다.
+     * 9명일 때만 전용 표가 필요하다. 근거는 {@link DrawPattern#ARRIVAL_PATTERNS}.
+     */
+    private DrawResponse generateArrivalMatches(List<String> arrivalOrderedNames, Integer courtCount) {
+        int n = arrivalOrderedNames.size();
+
+        // 8명: 휴식이 없어 선착순 차등이 생기지 않는다. 기존 AA 와 동일하게 처리.
+        if (n == 8) {
+            return generateAAMatches(arrivalOrderedNames, courtCount);
+        }
+
+        List<List<String>> variants = DrawPattern.ARRIVAL_PATTERNS.get(n);
+        if (variants == null || variants.isEmpty()) {
+            throw new IllegalArgumentException("선착순 대진표가 없는 인원수입니다: " + n + "명");
+        }
+        // 최적해가 여럿이라 매번 하나를 무작위로 고른다. 그래야 같은 사람이
+        // 같은 순서로 와도 매주 같은 파트너를 만나지 않는다.
+        List<String> sequence = variants.get(ThreadLocalRandom.current().nextInt(variants.size()));
+
+        // ★ 셔플하지 않는다. 도착 1번 = 번호 "1".
+        Map<String, String> numberToName = mapNumbersToUserNames(arrivalOrderedNames);
+
+        int gamesPerRound = Math.max(1, (courtCount != null && courtCount > 0) ? courtCount : 2);
+        List<DrawResponse.Game> games = new ArrayList<>();
+        for (int i = 0; i < sequence.size(); i++) {
+            String[] teams = sequence.get(i).split(":");
+            games.add(DrawResponse.Game.builder()
+                    .gameNo(i + 1)
+                    .roundNo((i / gamesPerRound) + 1)
+                    .teamA(mapTeamToNames(teams[0], numberToName))
+                    .teamB(mapTeamToNames(teams[1], numberToName))
+                    .matchId(null)
+                    .build());
+        }
+        return new DrawResponse(games);
+    }
+
+    private ValidationResult validateArrival(List<String> userNames) {
+        if (userNames == null || userNames.isEmpty())
+            return ValidationResult.fail("도착 체크를 한 참가자가 없습니다.");
+        int total = userNames.size();
+        if (total != 8 && !DrawPattern.ARRIVAL_PATTERNS.containsKey(total))
+            return ValidationResult.fail("선착순 대진은 8~9명만 가능합니다. (현재 " + total + "명)");
+        if (new HashSet<>(userNames).size() != total)
+            return ValidationResult.fail("참가자 명단에 중복된 이름이 있습니다.");
+        return ValidationResult.success();
+    }
+
     // 번호 → 이름 매핑
     private Map<String, String> mapNumbersToUserNames(List<String> userNames) {
         Map<String, String> map = new HashMap<>();
@@ -205,6 +263,8 @@ public class DrawService {
                 return validateAB(request.getGroupAUserNames(), request.getGroupBUserNames());
             case SEED:
                 return validateSEED(request.getUserNames(), request.getSeedUserNames());
+            case ARRIVAL:
+                return validateArrival(request.getUserNames());
             default:
                 return ValidationResult.fail("지원하지 않는 대진 방식입니다.");
         }

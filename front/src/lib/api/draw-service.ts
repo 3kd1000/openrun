@@ -17,7 +17,7 @@ export interface DrawResponse {
   games: DrawGame[];
 }
 
-export type DrawType = "AA" | "AB" | "SEED" | "MANUAL";
+export type DrawType = "AA" | "AB" | "SEED" | "MANUAL" | "ARRIVAL";
 
 export interface ManualGame {
   gameNo: number;

@@ -262,6 +262,22 @@ public class ScheduleController {
             return ResponseEntity.status(HttpStatus.CREATED).body(response);
         }
 
+        // 선착순(ARRIVAL): 명단과 순서를 요청이 아니라 DB 의 도착 체크인에서 읽는다.
+        // 요청 DTO 는 회원과 게스트를 따로 담고 변환 시 게스트를 뒤에 붙이기 때문에,
+        // 중간 순번으로 도착한 게스트가 맨 뒤로 밀려 게임 수가 틀어진다.
+        if (request.getDrawType() == DrawType.ARRIVAL) {
+            ScheduleParticipantService.ArrivalRoster roster = participantService.getArrivalRoster(scheduleId);
+            request = new CreateDrawRequestWithIds(
+                    roster.userIds(), List.of(), DrawType.ARRIVAL, List.of(), List.of(),
+                    roster.orderedNames().size(), null, roster.guestNames(), null, null, null);
+            CreateDrawRequest arrivalRequest = new CreateDrawRequest(
+                    roster.orderedNames(), null, DrawType.ARRIVAL, null, null, roster.orderedNames().size());
+            DrawResponse arrivalResponse =
+                    drawService.generateDrawSequence(arrivalRequest, scheduleResponse.getNumberOfCourts());
+            scheduleService.saveMatchesFromDrawWithIds(scheduleId, scheduleResponse, arrivalResponse, request);
+            return ResponseEntity.status(HttpStatus.CREATED).body(arrivalResponse);
+        }
+
         // 자동 대진 (AA, AB, SEED)
         // userId를 userName으로 변환하여 CreateDrawRequest 생성
         CreateDrawRequest drawRequest = convertToCreateDrawRequest(request);
