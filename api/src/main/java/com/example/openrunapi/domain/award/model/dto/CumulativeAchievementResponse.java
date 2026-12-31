@@ -43,5 +43,15 @@ public class CumulativeAchievementResponse {
          * 대표 업적의 티어 (1~5)
          */
         private int primaryTier;
+
+        /**
+         * 외부 대회 입상 횟수.
+         *
+         * awardCounts 와 섞지 않는다 — 어워드는 시즌 경쟁이고 입상은 1회성
+         * 사건이라 테이블이 다르다(tournament_achievement). 프론트는 이 값을
+         * 최우선 뱃지로 쓴다.
+         */
+        @Builder.Default
+        private int tournamentCount = 0;
     }
 }

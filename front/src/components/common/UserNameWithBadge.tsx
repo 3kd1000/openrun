@@ -18,6 +18,16 @@ const AWARD_CONFIG: Record<AwardType, { label: string }> = {
 };
 
 /**
+ * 외부 대회 입상 뱃지.
+ *
+ * AwardType 에 끼워넣지 않았다. 어워드는 시즌마다 클럽원끼리 경쟁해 한 명이
+ * 1위를 먹는 것이고, 입상은 외부 대회에서 일어난 1회성 사건이라 테이블부터
+ * 다르다(tournament_achievement). 다만 노출은 같은 칩을 쓰고,
+ * **어워드보다 우선한다** — 가지고 있으면 이것 하나만 보여준다.
+ */
+const TOURNAMENT_LABEL = "입상";
+
+/**
  * 티어별 테두리 색.
  *
  * 배경을 티어색으로 칠해봤더니 골드·플래티넘이 보기 싫었다. 글씨가 읽히려면
@@ -116,6 +126,67 @@ const TIER_LABEL: Record<TierName, string> = {
   rainbow: "레인보우",
 };
 
+/**
+ * 어워드/입상 칩 하나.
+ *
+ * UserNameWithBadge 안에만 있던 걸 모듈 레벨로 꺼냈다. 멤버 프로필 상세가
+ * 왼쪽 테두리만 티어색인 자체 태그를 따로 그리고 있어서 목록의 뱃지와
+ * 전혀 다르게 보였는데, 같은 칩을 쓰려면 이름 없이도 칩만 그릴 수 있어야 한다.
+ */
+export const AwardChip: React.FC<{
+  /** 어워드 타입, 또는 외부 대회 입상 */
+  kind: AwardType | "TOURNAMENT";
+  count: number;
+  /** 직전 시즌 수상이면 코너에 점을 찍는다. 입상에는 시즌 개념이 없다. */
+  isCurrent?: boolean;
+  showTier?: boolean;
+}> = ({ kind, count, isCurrent = false, showTier = true }) => {
+  const isTournament = kind === "TOURNAMENT";
+  const label = isTournament ? TOURNAMENT_LABEL : AWARD_CONFIG[kind]?.label;
+  if (!label) return null;
+
+  // 티어는 수상 횟수 그대로다. 1회=브론즈 … 5회+=레인보우. 입상도 같은 규칙.
+  const tierName: TierName = awardService.getTierName(awardService.calculateTier(count));
+  const ring = showTier ? TIER_RING[tierName] : null;
+  const isRainbow = showTier && tierName === "rainbow";
+
+  const title = [
+    isTournament ? `외부 대회 ${TOURNAMENT_LABEL}` : label,
+    count > 0 ? `${count}회` : null,
+    showTier ? `(${TIER_LABEL[tierName]})` : null,
+    isCurrent ? "· 직전 시즌 수상" : null,
+  ]
+    .filter(Boolean)
+    .join(" ");
+
+  return (
+    <span
+      className={`relative inline-flex items-center rounded-[.36em] leading-none font-semibold whitespace-nowrap${
+        isRainbow ? " tier-rainbow-ring" : ""
+      }`}
+      style={{
+        fontSize: BADGE_FONT_SIZE,
+        padding: CHIP_PADDING,
+        background: CHIP_BG,
+        color: "#FFFFFF",
+        ...(ring ? { boxShadow: `inset 0 0 0 2px ${ring}` } : {}),
+      }}
+      title={title}
+    >
+      <span>
+        {label}
+        {count > 0 && ` ${count}회`}
+      </span>
+      {isCurrent && (
+        <span className="absolute -top-0.5 -right-0.5 flex w-1.5 h-1.5" aria-hidden="true">
+          <span className="animate-ping absolute inline-flex w-full h-full rounded-full bg-primary opacity-75" />
+          <span className="relative inline-flex w-1.5 h-1.5 rounded-full bg-primary ring-1 ring-white" />
+        </span>
+      )}
+    </span>
+  );
+};
+
 interface UserNameWithBadgeProps {
   userId: number | null;
   userName: string;
@@ -125,6 +196,8 @@ interface UserNameWithBadgeProps {
   showTier?: boolean;
   /** 본인 이름을 색으로 강조한다. 예전의 "(나)" 꼬리표를 대신한다. */
   highlight?: boolean;
+  /** 가진 뱃지를 전부 노출한다. 가로가 넉넉한 목록(클럽원 목록)에서만 켠다. */
+  showAllBadges?: boolean;
 }
 
 const UserNameWithBadge: React.FC<UserNameWithBadgeProps> = ({
@@ -135,60 +208,9 @@ const UserNameWithBadge: React.FC<UserNameWithBadgeProps> = ({
   awardTypes,
   showTier = true,
   highlight = false,
+  showAllBadges = false,
 }) => {
   const { achievements, getWinnerAwardTypes } = useAwardWinners();
-
-  const getCount = (uid: number, type: AwardType): number =>
-    achievements.get(uid)?.awardCounts[type] ?? 0;
-
-  /**
-   * 뱃지는 역대 한 번이라도 수상했으면 계속 노출(누적)한다.
-   * 횟수를 "3회" 로 직접 적으므로, 색을 구분 못 해도 등급을 읽을 수 있다.
-   * 직전 시즌 수상 타입에는 코너 점(dot)을 얹는다.
-   */
-  const renderBadge = (type: AwardType, count: number, isCurrent: boolean) => {
-    const config = AWARD_CONFIG[type];
-    if (!config) return null;
-    const { label } = config;
-
-    // 티어는 수상 횟수 그대로다. 1회=브론즈 … 5회+=레인보우.
-    const tierName: TierName = awardService.getTierName(awardService.calculateTier(count));
-    const ring = showTier ? TIER_RING[tierName] : null;
-    const isRainbow = showTier && tierName === "rainbow";
-    const style: React.CSSProperties = {
-      fontSize: BADGE_FONT_SIZE,
-      padding: CHIP_PADDING,
-      background: CHIP_BG,
-      color: "#FFFFFF",
-      ...(ring ? { boxShadow: `inset 0 0 0 2px ${ring}` } : {}),
-    };
-
-    const title = [label, count > 0 ? `${count}회` : null, showTier ? `(${TIER_LABEL[tierName]})` : null, isCurrent ? "· 직전 시즌 수상" : null]
-      .filter(Boolean)
-      .join(" ");
-
-    return (
-      <span
-        key={type}
-        className={`relative inline-flex items-center rounded-[.36em] leading-none font-semibold whitespace-nowrap${
-          isRainbow ? " tier-rainbow-ring" : ""
-        }`}
-        style={style}
-        title={title}
-      >
-        <span>
-          {label}
-          {count > 0 && ` ${count}회`}
-        </span>
-        {isCurrent && (
-          <span className="absolute -top-0.5 -right-0.5 flex w-1.5 h-1.5" aria-hidden="true">
-            <span className="animate-ping absolute inline-flex w-full h-full rounded-full bg-primary opacity-75" />
-            <span className="relative inline-flex w-1.5 h-1.5 rounded-full bg-primary ring-1 ring-white" />
-          </span>
-        )}
-      </span>
-    );
-  };
 
   // 게스트(userId=null)이면 뱃지 없이 이름만 표시
   if (userId == null) {
@@ -200,19 +222,64 @@ const UserNameWithBadge: React.FC<UserNameWithBadgeProps> = ({
   );
 
   if (!showBadge) {
-    return (
-      <span className={`inline-flex items-center gap-1 ${className}`}>{nameNode}</span>
-    );
+    return <span className={`inline-flex items-center gap-1 ${className}`}>{nameNode}</span>;
   }
 
-  const counts = achievements.get(userId)?.awardCounts ?? {};
-  const primary = pickPrimaryAward(counts, awardTypes as AwardType[] | undefined);
+  const achievement = achievements.get(userId);
+  const counts: Partial<Record<AwardType, number>> = achievement?.awardCounts ?? {};
+  const tournamentCount = achievement?.tournamentCount ?? 0;
   const currentAwardTypes = getWinnerAwardTypes(userId);
+  const allowed = awardTypes as AwardType[] | undefined;
+
+  /**
+   * 기본은 한 사람당 뱃지 하나다. 2단 참가자 목록(칸 147px)에서는 칩 하나가
+   * 89px 이라 2개만 달려도 줄마다 접혀 3줄까지 늘어났기 때문이다.
+   *
+   * showAllBadges 는 한 줄에 한 명씩 나오는 클럽원 목록처럼 가로가 넉넉한
+   * 곳에서만 켠다. 그 경우 래퍼에 flex-wrap 을 줘서, 칩이 넘치면 이름이
+   * 잘리는 대신 다음 줄로 접히게 한다.
+   */
+  const chips: React.ReactNode[] = [];
+  if (tournamentCount > 0) {
+    chips.push(<AwardChip key="TOURNAMENT" kind="TOURNAMENT" count={tournamentCount} showTier={showTier} />);
+  }
+  if (showAllBadges) {
+    for (const type of AWARD_PRIORITY) {
+      if (allowed && !allowed.includes(type)) continue;
+      const c = counts[type] ?? 0;
+      if (c > 0) {
+        chips.push(
+          <AwardChip
+            key={type}
+            kind={type}
+            count={c}
+            isCurrent={currentAwardTypes.includes(type)}
+            showTier={showTier}
+          />
+        );
+      }
+    }
+  } else if (tournamentCount === 0) {
+    // 입상이 있으면 그것만. 없을 때만 어워드 대표 뱃지 하나를 보여준다.
+    const primary = pickPrimaryAward(counts, allowed);
+    if (primary) {
+      chips.push(
+        <AwardChip
+          key={primary}
+          kind={primary}
+          count={counts[primary] ?? 0}
+          isCurrent={currentAwardTypes.includes(primary)}
+          showTier={showTier}
+        />
+      );
+    }
+  }
 
   return (
-    <span className={`inline-flex items-center gap-1 ${className}`}>
-      {primary &&
-        renderBadge(primary, getCount(userId, primary), currentAwardTypes.includes(primary))}
+    <span
+      className={`inline-flex items-center gap-1 ${showAllBadges ? "flex-wrap" : ""} ${className}`}
+    >
+      {chips}
       {nameNode}
     </span>
   );

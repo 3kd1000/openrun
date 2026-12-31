@@ -275,8 +275,8 @@ const ClubMembersPage: React.FC = () => {
                       {getRoleIcon(member.role, 24)}
                     </div>
                     <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-1.5 text-sm font-semibold text-gray-900 mb-0.5">
-                        <UserNameWithBadge userId={member.userId} userName={member.name} />
+                      <div className="flex flex-wrap items-center gap-1.5 text-sm font-semibold text-gray-900 mb-0.5">
+                        <UserNameWithBadge userId={member.userId} userName={member.name} showAllBadges />
                         <span className={`text-xs ${getRoleBadgeClass(member.role)}`}>{getRoleName(member.role)}</span>
                       </div>
                       <div className="flex items-center gap-2 mt-0.5 text-xs text-gray-400">
@@ -314,8 +314,8 @@ const ClubMembersPage: React.FC = () => {
                       {getRoleIcon(member.role, 24)}
                     </div>
                     <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-1.5 text-sm font-semibold text-gray-900 mb-0.5">
-                        <UserNameWithBadge userId={member.userId} userName={member.name} />
+                      <div className="flex flex-wrap items-center gap-1.5 text-sm font-semibold text-gray-900 mb-0.5">
+                        <UserNameWithBadge userId={member.userId} userName={member.name} showAllBadges />
                         {!isEditMode && <span className={`text-xs ${getRoleBadgeClass(member.role)}`}>{getRoleName(member.role)}</span>}
                       </div>
                       {/* 편집 모드: 역할 변경 드롭다운 */}
@@ -370,8 +370,8 @@ const ClubMembersPage: React.FC = () => {
                       {getRoleIcon(member.role, 24)}
                     </div>
                     <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-1.5 text-sm font-semibold text-gray-900 mb-0.5">
-                        <UserNameWithBadge userId={member.userId} userName={member.name} />
+                      <div className="flex flex-wrap items-center gap-1.5 text-sm font-semibold text-gray-900 mb-0.5">
+                        <UserNameWithBadge userId={member.userId} userName={member.name} showAllBadges />
                       </div>
                       {/* 편집 모드: 역할 변경 드롭다운 */}
                       {isEditMode && (
