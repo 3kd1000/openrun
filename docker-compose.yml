@@ -7,7 +7,7 @@ services:
     environment:
       - POSTGRES_DB=postgres
       - POSTGRES_USER=openrun
-      - POSTGRES_PASSWORD=openrun123#
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:?.env 에 POSTGRES_PASSWORD 를 설정하세요}
     ports:
       - "5432:5432"
     volumes:

@@ -59,7 +59,7 @@ docker compose -f docker-compose.local.yml up -d
 # 2. 환경 변수 설정
 export SPRING_DATASOURCE_URL="jdbc:postgresql://localhost:5432/openrun"
 export SPRING_DATASOURCE_USERNAME="openrun"
-export SPRING_DATASOURCE_PASSWORD="openrun123#"
+export SPRING_DATASOURCE_PASSWORD="$(cat ~/openrun/.db-password)"
 export SPRING_PROFILES_ACTIVE="local"
 
 # 3. API 서버 시작
@@ -109,7 +109,7 @@ curl http://localhost:8080/actuator/health
 # 데이터베이스
 SPRING_DATASOURCE_URL=jdbc:postgresql://localhost:5432/openrun
 SPRING_DATASOURCE_USERNAME=openrun
-SPRING_DATASOURCE_PASSWORD=openrun123#
+SPRING_DATASOURCE_PASSWORD=<로컬 DB 비밀번호>
 
 # Spring Profile
 SPRING_PROFILES_ACTIVE=local  # local, dev, prod
