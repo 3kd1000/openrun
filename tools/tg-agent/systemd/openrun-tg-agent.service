@@ -1,0 +1,20 @@
+[Unit]
+Description=openrun 텔레그램 에이전트 비서
+After=network-online.target postgresql-forward.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=ubuntu
+WorkingDirectory=/home/ubuntu/openrun/repos/tools/tg-agent
+ExecStart=/home/ubuntu/.local/share/mise/shims/uv run --directory /home/ubuntu/openrun/repos/tools/tg-agent python bot.py
+Restart=always
+RestartSec=10
+# claude CLI 와 gh, kubectl 이 PATH 에 있어야 한다
+Environment=PATH=/home/ubuntu/.local/bin:/home/ubuntu/.local/share/mise/shims:/usr/local/bin:/usr/bin:/bin
+Environment=HOME=/home/ubuntu
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target
