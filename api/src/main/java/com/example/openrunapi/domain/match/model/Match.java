@@ -44,6 +44,10 @@ public class Match {
     @Column(name = "match_number", nullable = false)
     private Integer matchNumber;
 
+    /** 라운드 번호 (1부터). 코트 수만큼의 경기가 한 라운드를 이룬다. */
+    @Column(name = "round_no")
+    private Integer roundNo;
+
     // Team A (nullable for withdrawn users)
     @Column(name = "team_a_player1_id")
     private Long teamAPlayer1Id;

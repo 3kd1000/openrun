@@ -2,6 +2,7 @@ package com.example.openrunapi.domain.schedule.service;
 
 import com.example.openrunapi.common.service.PermissionService;
 import com.example.openrunapi.domain.audit.service.AuditLogService;
+import com.example.openrunapi.domain.calendar.service.CalendarSyncService;
 import com.example.openrunapi.domain.schedule.model.Schedule;
 import com.example.openrunapi.domain.schedule.model.ScheduleParticipant;
 import com.example.openrunapi.domain.schedule.model.ScheduleParticipant.ParticipantStatus;
@@ -51,6 +52,9 @@ class ScheduleParticipantServiceTest {
 
     @Mock
     private AuditLogService auditLogService;
+
+    @Mock
+    private CalendarSyncService calendarSyncService;
 
     @InjectMocks
     private ScheduleParticipantService participantService;

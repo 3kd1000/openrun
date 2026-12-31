@@ -88,6 +88,45 @@ export function getSortedRounds(gamesByRound: {
 }
 
 /**
+ * 대진표 전체에 등장하는 선수 명단을 추출 (최초 등장 순서 유지)
+ * @param games - 대진표의 게임 목록
+ * @returns 중복 제거된 선수 이름 배열
+ */
+export function getRosterFromGames(games: DrawGame[]): string[] {
+  const roster: string[] = [];
+  const seen = new Set<string>();
+  [...games]
+    .sort((a, b) => a.gameNo - b.gameNo)
+    .forEach((game) => {
+      [...game.teamA, ...game.teamB].forEach((name) => {
+        if (!seen.has(name)) {
+          seen.add(name);
+          roster.push(name);
+        }
+      });
+    });
+  return roster;
+}
+
+/**
+ * 해당 라운드에 경기가 없는(휴식하는) 선수 목록
+ * 선착순(ARRIVAL) 대진처럼 인원이 코트 수의 배수가 아닐 때 사용한다.
+ * @param roster - 대진표 전체 선수 명단
+ * @param roundGames - 해당 라운드의 게임 목록
+ * @returns 휴식 선수 이름 배열 (명단 순서 유지)
+ */
+export function getRestingPlayers(
+  roster: string[],
+  roundGames: DrawGame[]
+): string[] {
+  const playing = new Set<string>();
+  roundGames.forEach((game) => {
+    [...game.teamA, ...game.teamB].forEach((name) => playing.add(name));
+  });
+  return roster.filter((name) => !playing.has(name));
+}
+
+/**
  * 대진표를 텍스트로 포맷팅 (클립보드 복사용)
  * @param drawResult - 대진표 데이터
  * @param options - 포맷팅 옵션
@@ -130,6 +169,7 @@ export function formatDrawAsText(
   // 라운드별로 그룹화 (인원수 기반으로 라운드당 게임 수 계산)
   const gamesByRound = groupGamesByRound(drawResult.games, options?.playerCount, options?.numberOfCourts);
   const sortedRounds = getSortedRounds(gamesByRound);
+  const roster = getRosterFromGames(drawResult.games);
 
   // 각 라운드별로 텍스트 생성
   sortedRounds.forEach((round) => {
@@ -150,6 +190,10 @@ export function formatDrawAsText(
         text += `게임${game.gameNo} ${teamANames} : ${teamBNames}\n`;
       }
     });
+    const resting = getRestingPlayers(roster, gamesByRound[round]);
+    if (resting.length > 0) {
+      text += `휴식 ${resting.join(", ")}\n`;
+    }
     text += "\n";
   });
 

@@ -11,6 +11,8 @@ import type { DrawGame } from "../../services/drawService";
 import {
   groupGamesByRound,
   getSortedRounds,
+  getRosterFromGames,
+  getRestingPlayers,
 } from "../../utils/DrawFormatUtils";
 import { isNotEmpty, isScoreSet } from "../../utils/isEmpty";
 import { Trash2Icon } from "../common/Icons";
@@ -55,15 +57,24 @@ const DrawGamesList: React.FC<DrawGamesListProps> = ({
   // 라운드별로 그룹화 (인원수 기반으로 라운드당 게임 수 계산)
   const gamesByRound = groupGamesByRound(games, playerCount, numberOfCourts);
   const sortedRounds = getSortedRounds(gamesByRound);
+  // 선착순 대진처럼 인원이 코트 수의 배수가 아닐 때 라운드별 휴식자를 표시한다.
+  const roster = getRosterFromGames(games);
 
   return (
     <div className={cn("flex flex-col gap-2 overflow-y-auto pr-1 flex-1 min-h-0", className)}>
-      {sortedRounds.map((round) => (
+      {sortedRounds.map((round) => {
+        const resting = getRestingPlayers(roster, gamesByRound[round]);
+        return (
         <div key={round} className="flex flex-col gap-1">
-          <div className="flex items-center mb-1">
+          <div className="flex items-center gap-2 mb-1 flex-wrap">
             <span className="text-base font-bold text-[var(--color-primary)] py-1 border-b-2 border-[var(--color-primary)] min-w-[80px] max-[768px]:text-sm max-[768px]:min-w-[70px]">
               라운드 {round}
             </span>
+            {resting.length > 0 && (
+              <span className="text-sm text-[var(--color-text-secondary)] bg-[var(--color-bg-tertiary)] rounded-full px-2 py-0.5 max-[768px]:text-xs">
+                휴식 {resting.join(", ")}
+              </span>
+            )}
           </div>
           <div className="flex flex-col gap-1">
             {gamesByRound[round].map((game) => {
@@ -232,7 +243,8 @@ const DrawGamesList: React.FC<DrawGamesListProps> = ({
             })}
           </div>
         </div>
-      ))}
+        );
+      })}
     </div>
   );
 };

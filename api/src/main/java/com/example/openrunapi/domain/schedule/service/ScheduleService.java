@@ -351,6 +351,25 @@ public class ScheduleService {
                     participant.getUserId(), participant.getPosition());
         }
 
+        // 승격된 사람들의 외부 캘린더에 일정 추가 (트랜잭션 커밋 후)
+        List<Long> promotedUserIds = waitingParticipants.stream()
+                .map(ScheduleParticipant::getUserId)
+                .filter(java.util.Objects::nonNull)
+                .collect(Collectors.toList());
+        if (!promotedUserIds.isEmpty()) {
+            final Long sid = scheduleId;
+            if (TransactionSynchronizationManager.isSynchronizationActive()) {
+                TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                    @Override
+                    public void afterCommit() {
+                        promotedUserIds.forEach(uid -> calendarSyncService.onParticipantConfirmed(uid, sid));
+                    }
+                });
+            } else {
+                promotedUserIds.forEach(uid -> calendarSyncService.onParticipantConfirmed(uid, sid));
+            }
+        }
+
         log.info("대기자 승격 완료 - 승격된 인원: {}", waitingParticipants.size());
     }
 
@@ -749,6 +768,7 @@ public class ScheduleService {
                 .clubId(clubId)
                 .scheduleId(scheduleId)
                 .matchNumber(game.getGameNo())
+                .roundNo(game.getRoundNo() > 0 ? game.getRoundNo() : null)
                 .teamAPlayer1Id(teamAPlayer1Id)
                 .teamAPlayer2Id(teamAPlayer2Id)
                 .teamAPlayer1GuestName(teamAPlayer1GuestName)
@@ -809,7 +829,9 @@ public class ScheduleService {
 
                     return DrawResponse.Game.builder()
                             .gameNo(match.getMatchNumber())
-                            .roundNo(calculateRoundNumber(match.getMatchNumber(), matches.size()))
+                            .roundNo(match.getRoundNo() != null
+                                    ? match.getRoundNo()
+                                    : calculateRoundNumber(match.getMatchNumber(), matches.size()))
                             .teamA(teamA)
                             .teamB(teamB)
                             .matchId(match.getId())
@@ -1019,6 +1041,7 @@ public class ScheduleService {
                     .clubId(clubId)
                     .scheduleId(scheduleId)
                     .matchNumber(game.getGameNo())
+                    .roundNo(game.getRoundNo())
                     .playedAt(playedAt)
                     .isMigrated(false);
 

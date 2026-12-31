@@ -23,6 +23,7 @@ import type {
   MatchType,
 } from "../../../types/schedule";
 import DrawCreateModal from "../draw/DrawCreateModal";
+import ArrivalCheckInPanel from "./ArrivalCheckInPanel";
 import DrawViewModal from "../draw/DrawViewModal";
 import ParticipantManagementModal from "../edit/ParticipantManagementModal";
 import ScheduleFormSection from "../edit/ScheduleFormSection";
@@ -696,6 +697,15 @@ export default function ScheduleDetailPage() {
               </Button>
             )}
           </div>
+
+          {/* 도착 체크 (운영진 전용). 선착순 대진의 입력이다. */}
+          {canManage && (
+            <ArrivalCheckInPanel
+              scheduleId={Number(scheduleId)}
+              participants={participants}
+              onUpdated={setParticipants}
+            />
+          )}
 
           {confirmedParticipants.length > 0 && (
             <div>

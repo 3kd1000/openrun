@@ -9,6 +9,7 @@ import com.example.openrunapi.domain.schedule.model.Schedule;
 import com.example.openrunapi.domain.schedule.model.ScheduleParticipant;
 import com.example.openrunapi.domain.schedule.model.ScheduleParticipant.ParticipantStatus;
 import com.example.openrunapi.domain.schedule.model.dto.BatchParticipationRequest;
+import com.example.openrunapi.domain.schedule.model.dto.CheckInRequest;
 import com.example.openrunapi.domain.schedule.model.dto.BatchParticipationResponse;
 import com.example.openrunapi.domain.schedule.model.dto.ParticipantResponse;
 import com.example.openrunapi.domain.schedule.repository.ScheduleParticipantRepository;
@@ -30,6 +31,8 @@ import com.example.openrunapi.domain.notification.service.NotificationService;
 import com.example.openrunapi.common.utils.TimeValidationUtils;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
+import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -122,12 +125,7 @@ public class ScheduleParticipantService {
 
         // 10. 외부 캘린더 동기화 (CONFIRMED 상태일 때만, 트랜잭션 커밋 후 실행)
         if (status == ParticipantStatus.CONFIRMED) {
-            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-                @Override
-                public void afterCommit() {
-                    calendarSyncService.onParticipantConfirmed(userId, scheduleId);
-                }
-            });
+            afterCommit(() -> calendarSyncService.onParticipantConfirmed(userId, scheduleId));
         }
 
         // 11. userName 포함된 Response 반환 (user는 위에서 이미 조회함)
@@ -202,6 +200,9 @@ public class ScheduleParticipantService {
         invalidateDrawIfUserInDraw(schedule, userId);
 
         if (wasConfirmed) {
+            // 제거된 확정 참가자의 외부 캘린더 이벤트 삭제
+            afterCommit(() -> calendarSyncService.onParticipantCancelled(userId, scheduleId));
+
             List<ScheduleParticipant> waitingList = participantRepository
                     .findActiveParticipantsByScheduleId(scheduleId, ParticipantStatus.CANCELLED)
                     .stream()
@@ -211,8 +212,40 @@ public class ScheduleParticipantService {
             if (!waitingList.isEmpty()) {
                 ScheduleParticipant firstWaiting = waitingList.get(0);
                 firstWaiting.confirm();
+                syncCalendarForPromoted(List.of(firstWaiting), scheduleId);
             }
         }
+    }
+
+    /**
+     * 외부 캘린더 동기화를 트랜잭션 커밋 후에 실행한다.
+     * 트랜잭션 밖(테스트 등)에서는 즉시 실행한다.
+     */
+    private void afterCommit(Runnable action) {
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    action.run();
+                }
+            });
+        } else {
+            action.run();
+        }
+    }
+
+    /**
+     * 대기 → 확정으로 승격된 참가자의 외부 캘린더에 일정을 추가한다.
+     * (게스트는 userId 가 없으므로 제외)
+     */
+    private void syncCalendarForPromoted(List<ScheduleParticipant> promoted, Long scheduleId) {
+        List<Long> promotedUserIds = promoted.stream()
+                .map(ScheduleParticipant::getUserId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toList());
+        if (promotedUserIds.isEmpty()) return;
+        afterCommit(() -> promotedUserIds.forEach(
+                uid -> calendarSyncService.onParticipantConfirmed(uid, scheduleId)));
     }
 
     /**
@@ -243,12 +276,7 @@ public class ScheduleParticipantService {
 
         // 5. 외부 캘린더 이벤트 삭제 (트랜잭션 커밋 후 실행)
         if (wasConfirmed) {
-            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-                @Override
-                public void afterCommit() {
-                    calendarSyncService.onParticipantCancelled(userId, scheduleId);
-                }
-            });
+            afterCommit(() -> calendarSyncService.onParticipantCancelled(userId, scheduleId));
         }
 
         // 6. Schedule의 currentParticipants 감소
@@ -269,6 +297,9 @@ public class ScheduleParticipantService {
                 ScheduleParticipant firstWaiting = waitingList.get(0);
                 firstWaiting.confirm();
                 // currentParticipants는 이미 카운트되어 있으므로 증가시키지 않음
+
+                // 승격된 사람의 외부 캘린더에 일정 추가
+                syncCalendarForPromoted(List.of(firstWaiting), scheduleId);
 
                 // 대기→확정 승격 알림
                 if (firstWaiting.getUserId() != null) {
@@ -339,6 +370,119 @@ public class ScheduleParticipantService {
         // User와 JOIN하여 userName 포함하여 조회
         return participantRepository.findActiveParticipationWithUserName(scheduleId, userId, ParticipantStatus.CANCELLED)
                 .orElse(null);
+    }
+
+    /**
+     * 선착순 대진에 넣을 명단. 도착 체크인을 한 사람만, 도착 순서대로.
+     *
+     * 프론트가 순서를 실어 보내지 않고 서버가 DB 에서 읽는다. 요청 DTO 는
+     * 회원(userIds)과 게스트(guestNames)를 따로 담고 변환 시 게스트를 뒤에
+     * 붙이기 때문에, 2번으로 도착한 게스트가 맨 뒤로 밀려 게임 수가 틀어진다.
+     * 도착 순서는 schedule_participant 에 이미 있으므로 거기가 단일 진실이다.
+     */
+    public ArrivalRoster getArrivalRoster(Long scheduleId) {
+        List<ParticipantResponse> checkedIn = getParticipants(scheduleId).stream()
+                .filter(p -> p.getArrivalOrder() != null)
+                .sorted(Comparator.comparingInt(ParticipantResponse::getArrivalOrder))
+                .toList();
+
+        List<String> names = new ArrayList<>();
+        List<Long> userIds = new ArrayList<>();
+        List<String> guestNames = new ArrayList<>();
+        for (ParticipantResponse p : checkedIn) {
+            names.add(p.getUserName());
+            if (p.getUserId() != null) userIds.add(p.getUserId());
+            else guestNames.add(p.getUserName());
+        }
+        return new ArrivalRoster(names, userIds, guestNames);
+    }
+
+    /**
+     * @param orderedNames 도착 순서대로의 표시 이름. 대진표의 1번, 2번... 에 그대로 꽂힌다.
+     * @param userIds      그중 회원. 생성된 대진을 Match 로 저장할 때 이름→ID 해석에 쓴다.
+     * @param guestNames   그중 게스트. 같은 용도.
+     */
+    public record ArrivalRoster(List<String> orderedNames, List<Long> userIds, List<String> guestNames) {}
+
+    /**
+     * 도착 체크인 일괄 갱신. 요청에 담긴 순서가 곧 도착 순서(1부터)다.
+     *
+     * 증분이 아니라 전체 상태를 받는다. 되돌리기/순서변경이 공짜이고,
+     * (schedule_id, arrival_order) 유니크 인덱스와 중간 상태에서 충돌하지 않는다.
+     * 목록에 없는 참가자는 체크인이 해제된다.
+     *
+     * <p><b>이미 체크인된 사람의 체크인 시각은 보존한다.</b> 전체를 다시 저장한다고
+     * 시각까지 now 로 덮으면, 처음에 정시로 찍힌 사람이 나중 호출에서 지각으로
+     * 뒤집힐 수 있다.
+     */
+    @Transactional
+    public List<ParticipantResponse> updateCheckIns(Long scheduleId, CheckInRequest request, Long requestUserId) {
+        Schedule schedule = scheduleRepository.findById(scheduleId)
+                .orElseThrow(() -> new EntityNotFoundException("해당 ID의 일정을 찾을 수 없습니다: " + scheduleId));
+
+        if (schedule.isPublicSchedule()) {
+            if (!requestUserId.equals(schedule.getCreatedByUserId())) {
+                throw new PermissionDeniedException("일정 호스트만 도착 체크를 할 수 있습니다.");
+            }
+        } else {
+            permissionService.requireScheduleManagePermission(requestUserId, schedule.getClubId());
+        }
+
+        List<ScheduleParticipant> participants = participantRepository
+                .findActiveParticipantsByScheduleId(scheduleId, ParticipantStatus.CANCELLED);
+        Map<Long, ScheduleParticipant> byId = participants.stream()
+                .collect(Collectors.toMap(ScheduleParticipant::getId, p -> p));
+
+        List<CheckInRequest.Arrival> arrivals =
+                request.getArrivals() == null ? List.of() : request.getArrivals();
+
+        Set<Long> seen = new LinkedHashSet<>();
+        for (CheckInRequest.Arrival a : arrivals) {
+            if (a.getParticipantId() == null) {
+                throw new IllegalArgumentException("참가자 ID가 비어 있습니다.");
+            }
+            if (!byId.containsKey(a.getParticipantId())) {
+                throw new IllegalArgumentException(
+                        "이 일정의 참가자가 아닙니다: participantId=" + a.getParticipantId());
+            }
+            if (!seen.add(a.getParticipantId())) {
+                throw new IllegalArgumentException(
+                        "도착 순서에 같은 참가자가 두 번 있습니다: participantId=" + a.getParticipantId());
+            }
+        }
+
+        // 기존 체크인 시각을 보존하기 위해 먼저 읽어둔다.
+        Map<Long, OffsetDateTime> previousCheckedInAt = new HashMap<>();
+        for (ScheduleParticipant p : participants) {
+            if (p.getCheckedInAt() != null) previousCheckedInAt.put(p.getId(), p.getCheckedInAt());
+        }
+
+        // 유니크 인덱스와 충돌하지 않도록 전부 비운 뒤 다시 매긴다.
+        for (ScheduleParticipant p : participants) p.clearCheckIn();
+        participantRepository.flush();
+
+        OffsetDateTime now = OffsetDateTime.now();
+        OffsetDateTime startAt = schedule.getScheduledAt() == null
+                ? null
+                : schedule.getScheduledAt().atZone(ZoneId.systemDefault()).toOffsetDateTime();
+
+        int order = 1;
+        for (CheckInRequest.Arrival a : arrivals) {
+            ScheduleParticipant p = byId.get(a.getParticipantId());
+            OffsetDateTime at = previousCheckedInAt.getOrDefault(p.getId(), now);
+            // 자동 추정은 기본값일 뿐이다. 총무가 명시하면 그 값을 따른다.
+            boolean late = a.getLate() != null
+                    ? a.getLate()
+                    : (startAt != null && at.isAfter(startAt));
+            p.checkIn(order++, at, late);
+        }
+        participantRepository.flush();
+
+        log.info("도착 체크인 갱신: scheduleId={}, 체크인 {}명, 지각 {}명",
+                scheduleId, arrivals.size(),
+                participants.stream().filter(ScheduleParticipant::isLate).count());
+
+        return getParticipants(scheduleId);
     }
 
     /**
@@ -444,6 +588,8 @@ public class ScheduleParticipantService {
                 for (ScheduleParticipant waiting : waitingList) {
                     waiting.confirm();
                 }
+                // 승격된 사람들의 외부 캘린더에 일정 추가
+                syncCalendarForPromoted(waitingList, scheduleId);
                 log.info("대기 → 확정 변경: {} 명", waitingList.size());
             }
         }
