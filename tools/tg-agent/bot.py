@@ -95,6 +95,9 @@ HELP = f"""openrun 에이전트 비서
 
 그냥 하고 싶은 걸 메시지로 보내세요. {WORK_BRANCH} 에서 작업하고 결과를 알려드립니다.
 
+앞 대화를 이어갑니다. 주제가 바뀌면 /new 로 비우세요.
+
+/new      맥락 비우고 새로 시작
 /status   브랜치·커밋·파드 상태
 /deploy   {WORK_BRANCH} → {DEPLOY_BRANCH} 배포 (버튼 확인)
 /cancel   진행 중인 작업 중단
@@ -111,6 +114,9 @@ class State:
     proc: asyncio.subprocess.Process | None = None
     running_chat: int | None = None
     deploy_nonces: dict[str, float] = field(default_factory=dict)
+    # 직전 에이전트 세션. 채팅처럼 쓰려면 "방금 그거 색만 바꿔줘" 가 되어야 한다.
+    # /new 로 비운다.
+    session_id: str | None = None
 
 
 ST = State()
@@ -218,7 +224,9 @@ async def run_agent(tg: Tg, chat: int, prompt: str):
         await tg.send(chat, f"{WORK_BRANCH} 체크아웃 실패:\n{out[:800]}")
         return
 
-    mid = await tg.send(chat, f"작업 시작…\n\n> {prompt[:300]}")
+    resumed = ST.session_id
+    head = "이어서 작업…" if resumed else "작업 시작…"
+    mid = await tg.send(chat, f"{head}\n\n> {prompt[:300]}")
     started = time.time()
 
     args = [
@@ -228,6 +236,8 @@ async def run_agent(tg: Tg, chat: int, prompt: str):
         "--max-budget-usd", str(BUDGET_USD),
         "--append-system-prompt", SYSTEM_SUFFIX,
     ]
+    if resumed:
+        args += ["--resume", resumed]
     for d in DISALLOWED:
         args += ["--disallowed-tools", d]
 
@@ -261,6 +271,8 @@ async def run_agent(tg: Tg, chat: int, prompt: str):
             elif t == "result":
                 final = ev.get("result") or ""
                 cost = ev.get("total_cost_usd") or 0.0
+                if ev.get("session_id"):
+                    ST.session_id = ev["session_id"]
                 # 막힌 도구가 있으면 숨기지 않고 보고한다. 에이전트가 운영 배포를
                 # 시도했는지를 사람이 알아야 한다.
                 for d in ev.get("permission_denials") or []:
@@ -422,6 +434,9 @@ async def handle_message(tg: Tg, msg: dict):
         await cmd_status(tg, chat)
     elif text.startswith("/deploy"):
         await offer_deploy(tg, chat)
+    elif text.startswith("/new"):
+        ST.session_id = None
+        await tg.send(chat, "새 대화로 시작합니다. 이전 맥락은 잊습니다.")
     elif text.startswith("/cancel"):
         if ST.proc:
             ST.proc.kill()
