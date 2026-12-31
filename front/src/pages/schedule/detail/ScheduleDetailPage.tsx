@@ -704,11 +704,16 @@ export default function ScheduleDetailPage() {
               </div>
               <div className="grid grid-cols-2 gap-1">
                 {confirmedParticipants.map((p, idx) => (
-                  <div key={p.id} className="text-sm">
-                    {idx + 1}.{" "}
+                  <div key={p.id} className="flex items-start gap-1 text-sm">
+                    {/* 번호를 플렉스 항목으로 따로 떼어낸다. 예전엔 번호가 그냥
+                        텍스트라, 뒤의 inline-flex 뱃지 덩어리가 줄에 안 들어가면
+                        덩어리째 다음 줄로 밀리면서 번호만 혼자 남았다. */}
+                    <span className="shrink-0 tabular-nums">{idx + 1}.</span>
+                    <span className="min-w-0">
                     <UserNameWithBadge
                       userId={p.userId}
                       userName={p.userName}
+                      highlight={p.userId != null && p.userId === currentUserId}
                     />
                     {(p.asGuest || p.userId === null) && (
                       <Badge
@@ -718,9 +723,7 @@ export default function ScheduleDetailPage() {
                         게스트
                       </Badge>
                     )}
-                    {p.userId != null && p.userId === currentUserId && (
-                      <span className="ml-1 text-xs text-primary">(나)</span>
-                    )}
+                    </span>
                   </div>
                 ))}
               </div>
@@ -734,11 +737,13 @@ export default function ScheduleDetailPage() {
               </div>
               <div className="grid grid-cols-2 gap-1">
                 {waitingParticipants.map((p, idx) => (
-                  <div key={p.id} className="text-sm text-gray-600">
-                    {idx + 1}.{" "}
+                  <div key={p.id} className="flex items-start gap-1 text-sm text-gray-600">
+                    <span className="shrink-0 tabular-nums">{idx + 1}.</span>
+                    <span className="min-w-0">
                     <UserNameWithBadge
                       userId={p.userId}
                       userName={p.userName}
+                      highlight={p.userId != null && p.userId === currentUserId}
                     />
                     {(p.asGuest || p.userId === null) && (
                       <Badge
@@ -748,9 +753,7 @@ export default function ScheduleDetailPage() {
                         게스트
                       </Badge>
                     )}
-                    {p.userId != null && p.userId === currentUserId && (
-                      <span className="ml-1 text-xs text-primary">(나)</span>
-                    )}
+                    </span>
                   </div>
                 ))}
               </div>
