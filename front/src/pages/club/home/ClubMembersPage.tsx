@@ -276,7 +276,7 @@ const ClubMembersPage: React.FC = () => {
                     </div>
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-1.5 text-sm font-semibold text-gray-900 mb-0.5">
-                        <UserNameWithBadge userId={member.userId} userName={member.name} showPrimaryOnly />
+                        <UserNameWithBadge userId={member.userId} userName={member.name} />
                         <span className={`text-xs ${getRoleBadgeClass(member.role)}`}>{getRoleName(member.role)}</span>
                       </div>
                       <div className="flex items-center gap-2 mt-0.5 text-xs text-gray-400">
@@ -315,7 +315,7 @@ const ClubMembersPage: React.FC = () => {
                     </div>
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-1.5 text-sm font-semibold text-gray-900 mb-0.5">
-                        <UserNameWithBadge userId={member.userId} userName={member.name} showPrimaryOnly />
+                        <UserNameWithBadge userId={member.userId} userName={member.name} />
                         {!isEditMode && <span className={`text-xs ${getRoleBadgeClass(member.role)}`}>{getRoleName(member.role)}</span>}
                       </div>
                       {/* 편집 모드: 역할 변경 드롭다운 */}
@@ -371,7 +371,7 @@ const ClubMembersPage: React.FC = () => {
                     </div>
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-1.5 text-sm font-semibold text-gray-900 mb-0.5">
-                        <UserNameWithBadge userId={member.userId} userName={member.name} showPrimaryOnly />
+                        <UserNameWithBadge userId={member.userId} userName={member.name} />
                       </div>
                       {/* 편집 모드: 역할 변경 드롭다운 */}
                       {isEditMode && (
