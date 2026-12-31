@@ -8,6 +8,7 @@ import com.example.openrunapi.domain.award.model.dto.AwardWinnersResponse;
 import com.example.openrunapi.domain.award.model.dto.CumulativeAchievementResponse;
 import com.example.openrunapi.domain.award.model.dto.SaveAwardWinnerRequest;
 import com.example.openrunapi.domain.award.repository.AwardWinnerRepository;
+import com.example.openrunapi.domain.award.repository.TournamentAchievementRepository;
 import com.example.openrunapi.domain.club.model.AwardType;
 import com.example.openrunapi.domain.club.model.ClubPolicy;
 import com.example.openrunapi.domain.club.model.RankingPeriod;
@@ -44,6 +45,7 @@ public class AwardService {
     private final ClubPolicyRepository clubPolicyRepository;
     private final UserRepository userRepository;
     private final AwardWinnerRepository awardWinnerRepository;
+    private final TournamentAchievementRepository tournamentAchievementRepository;
     private final ObjectMapper objectMapper;
 
     // 승점 정책
@@ -717,13 +719,25 @@ public class AwardService {
                     .put(awardType, count);
         }
 
-        // 3. 사용자 이름 조회
-        List<Long> userIds = new ArrayList<>(userAwardCounts.keySet());
+        // 2-1. 외부 대회 입상 횟수 (별도 테이블)
+        Map<Long, Integer> tournamentCounts = new LinkedHashMap<>();
+        for (Object[] row : tournamentAchievementRepository.countByUserForClub(clubId)) {
+            tournamentCounts.put((Long) row[0], ((Long) row[1]).intValue());
+        }
+
+        // 3. 사용자 이름 조회.
+        //    입상만 있고 어워드는 없는 사람도 있으므로 두 집합을 합친다.
+        //    예전에는 userAwardCounts 의 키만 돌아서 그런 사람이 통째로 빠졌다.
+        LinkedHashSet<Long> allUserIds = new LinkedHashSet<>(userAwardCounts.keySet());
+        allUserIds.addAll(tournamentCounts.keySet());
+        List<Long> userIds = new ArrayList<>(allUserIds);
         Map<Long, String> userNames = getUserNames(userIds);
 
         // 4. MemberAchievement 목록 생성
         List<CumulativeAchievementResponse.MemberAchievement> members = new ArrayList<>();
-        for (Map.Entry<Long, Map<AwardType, Integer>> entry : userAwardCounts.entrySet()) {
+        for (Long uid : allUserIds) {
+            Map.Entry<Long, Map<AwardType, Integer>> entry = Map.entry(
+                    uid, userAwardCounts.getOrDefault(uid, new EnumMap<>(AwardType.class)));
             Long userId = entry.getKey();
             Map<AwardType, Integer> awardCounts = entry.getValue();
 
@@ -745,6 +759,7 @@ public class AwardService {
                     .awardCounts(awardCounts)
                     .primaryAward(primaryAward)
                     .primaryTier(primaryTier)
+                    .tournamentCount(tournamentCounts.getOrDefault(userId, 0))
                     .build());
         }
 

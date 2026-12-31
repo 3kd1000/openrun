@@ -61,6 +61,8 @@ const SetupProfilePage: React.FC = () => {
   const [tennisStartedMonth, setTennisStartedMonth] = useState<string>(""); // YYYY-MM
   const [ntrp, setNtrp] = useState<string>("");
   const [formerPlayer, setFormerPlayer] = useState<boolean>(false);
+  // 입상 정보는 클럽 운영진이 부여하는 입상 뱃지로 관리한다. 입력 UI 는 제거했지만
+  // 기존에 저장된 값을 null 로 덮어쓰지 않도록 읽어서 그대로 되돌려보낸다.
   const [tournamentHistory, setTournamentHistory] = useState<string>("");
 
   // UI 상태
@@ -521,24 +523,6 @@ const SetupProfilePage: React.FC = () => {
                 <option value="true">예</option>
               </select>
             </div>
-          </div>
-
-          {/* 대회/리그 경력 */}
-          <div className="flex flex-col gap-1">
-            <label
-              htmlFor="tournamentHistory"
-              className="block text-sm font-semibold text-muted-foreground"
-            >
-              대회/리그 경력 (선택)
-            </label>
-            <textarea
-              id="tournamentHistory"
-              value={tournamentHistory}
-              onChange={(e) => setTournamentHistory(e.target.value)}
-              placeholder="예: 2025 ○○ 대회 8강"
-              rows={2}
-              className={cn(inputBaseClass, "min-h-20 resize-y leading-normal")}
-            />
           </div>
 
           {/* 제출 버튼 */}

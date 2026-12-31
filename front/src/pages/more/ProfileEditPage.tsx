@@ -75,6 +75,8 @@ const ProfileEditPage: React.FC = () => {
   const [tennisStartedMonth, setTennisStartedMonth] = useState(""); // YYYY-MM
   const [ntrp, setNtrp] = useState("");
   const [formerPlayer, setFormerPlayer] = useState(false);
+  // 입상 정보는 클럽 운영진이 부여하는 입상 뱃지로 관리한다. 입력 UI 는 제거했지만
+  // 기존에 저장된 값을 null 로 덮어쓰지 않도록 읽어서 그대로 되돌려보낸다.
   const [tournamentHistory, setTournamentHistory] = useState("");
 
   // 제출 상태
@@ -472,25 +474,6 @@ const ProfileEditPage: React.FC = () => {
             ]}
             value={formerPlayer ? "true" : "false"}
             onChange={(v) => setFormerPlayer(v === "true")}
-          />
-        </div>
-
-        {/* 대회/리그 경력 */}
-        <div className="mb-5">
-          <label htmlFor="tournamentHistory" className={labelBase}>
-            대회/리그 경력
-          </label>
-          <textarea
-            id="tournamentHistory"
-            value={tournamentHistory}
-            onChange={(e) => setTournamentHistory(e.target.value)}
-            placeholder="경력이나 수상 이력을 입력해주세요."
-            rows={3}
-            className={cn(
-              "w-full px-3 py-2.5 text-sm border border-border rounded-lg bg-muted/30 text-foreground",
-              "placeholder:text-muted-foreground/60 focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary/20",
-              "min-h-[80px] resize-y leading-normal transition-colors"
-            )}
           />
         </div>
 

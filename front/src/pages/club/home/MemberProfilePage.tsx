@@ -8,6 +8,11 @@ import { awardService, type AwardWinnerResponse } from "../../../services/awardS
 import type { AwardType } from "../../../types/club";
 import { cn } from "../../../lib/utils";
 import BackButton from "../../../components/common/BackButton";
+import { AwardChip } from "../../../components/common/UserNameWithBadge";
+import {
+  tournamentAchievementService,
+  type TournamentAchievement,
+} from "../../../services/tournamentAchievementService";
 
 // 어워드 타입 한글명
 const getAwardTypeLabel = (type: AwardType): string => {
@@ -42,7 +47,6 @@ interface GroupedAward {
   type: AwardType;
   count: number;
   periods: string[];
-  tierName: string;
 }
 
 const groupAwardsByType = (awards: AwardWinnerResponse[]): GroupedAward[] => {
@@ -64,38 +68,7 @@ const groupAwardsByType = (awards: AwardWinnerResponse[]): GroupedAward[] => {
     type,
     count: data.count,
     periods: data.periods,
-    tierName: awardService.getTierName(awardService.calculateTier(data.count)),
   }));
-};
-
-// Achievement tag tier styles
-const getAchievementTagStyle = (tierName: string): React.CSSProperties => {
-  switch (tierName) {
-    case "bronze":
-      return { borderLeftColor: "#CD7F32" };
-    case "silver":
-      return { borderLeftColor: "#C0C0C0" };
-    case "gold":
-      return {
-        borderLeftColor: "#FFD700",
-        background: "linear-gradient(135deg, rgba(255,215,0,0.08), var(--color-bg-secondary))",
-      };
-    case "platinum":
-      return {
-        borderLeftColor: "#E5E4E2",
-        background: "linear-gradient(135deg, rgba(229,228,226,0.12), var(--color-bg-secondary))",
-      };
-    case "rainbow":
-      return {
-        borderLeftWidth: "4px",
-        borderImage:
-          "linear-gradient(180deg,#ff0000,#ff7f00,#ffff00,#00ff00,#0000ff,#4b0082,#9400d3) 1",
-        background:
-          "linear-gradient(90deg,rgba(255,0,0,0.03),rgba(255,127,0,0.03),rgba(255,255,0,0.03),rgba(0,255,0,0.03),rgba(0,0,255,0.03),var(--color-bg-secondary))",
-      };
-    default:
-      return { borderLeftColor: "#CD7F32" };
-  }
 };
 
 const getGenderLabel = (gender: string | null | undefined): string => {
@@ -145,6 +118,9 @@ const formatBirthDate = (birthDate: string | null): string => {
 
 const MemberProfilePage: React.FC = () => {
   const { clubId, userId } = useParams<{ clubId: string; userId: string }>();
+  // 운영진이 부여한 외부 대회 입상 기록. 아래 "입상 경력"(본인이 쓰는 자유
+  // 입력란)과는 별개다 — 이쪽이 뱃지 횟수의 근거가 되는 정본이다.
+  const [tournaments, setTournaments] = useState<TournamentAchievement[]>([]);
   const [profile, setProfile] = useState<MemberProfile | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -184,6 +160,14 @@ const MemberProfilePage: React.FC = () => {
     return () => {
       mounted = false;
     };
+  }, [clubId, userId]);
+
+  useEffect(() => {
+    if (!clubId || !userId) return;
+    tournamentAchievementService
+      .listForUser(Number(clubId), Number(userId))
+      .then(setTournaments)
+      .catch(() => setTournaments([]));
   }, [clubId, userId]);
 
   // 공유 스타일 (ProfileEditPage 디자인 언어 참조)
@@ -288,24 +272,44 @@ const MemberProfilePage: React.FC = () => {
               </div>
             </div>
 
-            {/* 클럽 업적 */}
-            {awardHistory.length > 0 && (
+            {/* 클럽 업적.
+                예전에는 왼쪽 테두리만 티어색인 자체 태그를 그려서, 참가자 목록·
+                클럽원 목록의 뱃지와 전혀 다르게 보였다. 같은 AwardChip 을 쓴다.
+                여기는 상세 화면이니 대표 하나만 고르지 않고 가진 뱃지를 전부
+                보여주고, 바로 아래에 근거(시즌 / 대회명)를 적는다.
+                입상도 테니스 프로필 맨 아래가 아니라 이 블록으로 합쳤다. */}
+            {(awardHistory.length > 0 || tournaments.length > 0) && (
               <div>
                 <div className={fieldLabel}>클럽 업적</div>
-                <div className="flex flex-wrap gap-1 mt-1">
-                  {awardHistory.map(({ type, count, periods, tierName }) => (
-                    <div
-                      key={type}
-                      className="inline-block px-2 py-0.5 rounded-sm text-xs font-medium bg-muted text-foreground border-l-[3px]"
-                      style={getAchievementTagStyle(tierName)}
-                    >
-                      <span>
-                        {getAwardTypeLabel(type)} {count}회 -{" "}
-                      </span>
-                      <span>{periods.join(", ")}</span>
-                    </div>
+                <div className="flex flex-wrap items-center gap-1 mt-1.5 text-sm">
+                  {tournaments.length > 0 && (
+                    <AwardChip kind="TOURNAMENT" count={tournaments.length} />
+                  )}
+                  {awardHistory.map(({ type, count }) => (
+                    <AwardChip key={type} kind={type} count={count} />
                   ))}
                 </div>
+                <ul className="mt-2 flex flex-col gap-1">
+                  {tournaments.map((t) => (
+                    <li key={`t-${t.id}`} className="text-xs text-muted-foreground">
+                      <span className="font-medium text-foreground">입상</span>
+                      {" · "}
+                      <span className="break-words">{t.note}</span>
+                      {" ("}
+                      {t.achievedOn}
+                      {")"}
+                    </li>
+                  ))}
+                  {awardHistory.map(({ type, periods }) => (
+                    <li key={`a-${type}`} className="text-xs text-muted-foreground">
+                      <span className="font-medium text-foreground">
+                        {getAwardTypeLabel(type)}
+                      </span>
+                      {" · "}
+                      {periods.join(", ")}
+                    </li>
+                  ))}
+                </ul>
               </div>
             )}
           </div>
@@ -337,16 +341,6 @@ const MemberProfilePage: React.FC = () => {
               <div className={fieldLabel}>선출여부</div>
               <div className={fieldValue}>{profile.formerPlayer ? "선수출신" : "일반인(동호인)"}</div>
             </div>
-
-            {/* 입상 경력 */}
-            {profile.tournamentHistory && (
-              <div>
-                <div className={fieldLabel}>입상 경력</div>
-                <div className={cn(fieldValue, "whitespace-pre-wrap border-b-0 pb-0")}>
-                  {profile.tournamentHistory}
-                </div>
-              </div>
-            )}
           </div>
 
           <div className="h-4" />
