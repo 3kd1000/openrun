@@ -222,7 +222,8 @@ const ArrivalCheckInPanel: React.FC<Props> = ({ scheduleId, participants, onUpda
             )}
           </p>
           <p className="text-xs text-muted-foreground">
-            도착한 순서대로 누르세요. 이 순서로 대진이 짜입니다.
+            도착한 순서대로 누르세요. 이 순서로 대진이 짜입니다.{" "}
+            <span className="opacity-70">(이 영역은 운영진에게만 보여요)</span>
           </p>
         </div>
         {checkedIn.length > 0 && (
