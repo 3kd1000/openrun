@@ -14,6 +14,12 @@ interface Props {
   participants: Participant[];
   /** 서버가 돌려준 갱신된 참가자 목록. 부모가 상태를 갈아끼운다. */
   onUpdated: (participants: Participant[]) => void;
+  /**
+   * 선착순 대진을 바로 만들 때 부모가 실행할 콜백. 버튼은 도착 체크가 완료되어
+   * 8~9명이 모두 찍혔을 때만 노출된다. 호출 전에 보류 중인 체크인을 flush 해
+   * 서버가 최신 도착 순서를 본 상태에서 대진을 짜게 한다. 없으면 버튼이 뜨지 않는다.
+   */
+  onQuickCreateArrival?: () => void | Promise<void>;
 }
 
 /**
@@ -39,8 +45,9 @@ interface Props {
  * 하게 전체 상태를 받는 구조여서 중간 탭은 버려도 최종 상태만 맞으면 된다.
  * 응답이 돌아오면 늦게 도착한 것은 seq 로 걸러 낸다.
  */
-const ArrivalCheckInPanel: React.FC<Props> = ({ scheduleId, participants, onUpdated }) => {
+const ArrivalCheckInPanel: React.FC<Props> = ({ scheduleId, participants, onUpdated, onQuickCreateArrival }) => {
   const [saving, setSaving] = useState(false);
+  const [creatingDraw, setCreatingDraw] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   // 최신 요청인지 판별하는 시퀀스. 늦게 도착한 응답이 새 탭의 결과를 덮어쓰지
@@ -177,6 +184,26 @@ const ArrivalCheckInPanel: React.FC<Props> = ({ scheduleId, participants, onUpda
 
   const resetAll = () => submit([]);
 
+  /** 선착순 대진 바로 생성. 보류 중인 체크인을 먼저 보내 서버가 최신 순서를
+   *  본 뒤 대진을 짜게 한다. 부모가 실제 생성 호출을 맡는다. */
+  const handleQuickCreate = async () => {
+    if (!onQuickCreateArrival) return;
+    setCreatingDraw(true);
+    try {
+      await flush();
+      await onQuickCreateArrival();
+    } finally {
+      setCreatingDraw(false);
+    }
+  };
+
+  /** 선착순 대진 버튼 노출 조건: 콜백이 있고, 도착 체크가 8~9명이며,
+   *  확정 인원 전원이 찍힌 상태. 아직 안 찍힌 사람이 있으면 버튼이 뜨면 혼란. */
+  const arrivalDrawReady =
+    !!onQuickCreateArrival &&
+    (checkedIn.length === 8 || checkedIn.length === 9) &&
+    checkedIn.length === confirmed.length;
+
   if (confirmed.length === 0) return null;
 
   return (
@@ -270,6 +297,17 @@ const ArrivalCheckInPanel: React.FC<Props> = ({ scheduleId, participants, onUpda
 
       {notCheckedIn.length === 0 && (
         <p className="text-xs text-muted-foreground">전원 도착했습니다.</p>
+      )}
+
+      {arrivalDrawReady && (
+        <button
+          type="button"
+          onClick={handleQuickCreate}
+          disabled={creatingDraw}
+          className="mt-3 flex w-full items-center justify-center rounded-md bg-primary px-3 py-2.5 text-sm font-semibold text-primary-foreground shadow-sm hover:opacity-90 disabled:opacity-60"
+        >
+          {creatingDraw ? "대진 생성 중…" : `선착순 대진 생성 (${checkedIn.length}명)`}
+        </button>
       )}
     </div>
   );
