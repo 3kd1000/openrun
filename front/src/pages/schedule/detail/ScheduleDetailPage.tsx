@@ -15,6 +15,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { scheduleService } from "../../../services/scheduleService";
 import { participantService } from "../../../services/participantService";
 import { clubService } from "../../../services/clubService";
+import { drawService } from "../../../services/drawService";
+import type { CreateDrawRequestWithIds } from "../../../services/drawService";
 import type { UserResponse } from "../../../services/userService";
 import type {
   Schedule,
@@ -32,6 +34,7 @@ import ScheduleBallUsageSection from "../../../components/ball/ScheduleBallUsage
 import {
   validateParticipation,
   validateScheduleCreation,
+  validateDrawCreation,
   isPastDate,
 } from "../../../utils/scheduleValidation";
 import { isNotEmpty } from "../../../utils/isEmpty";
@@ -289,6 +292,42 @@ export default function ScheduleDetailPage() {
       setError("대진표 삭제에 실패했습니다.");
     } finally {
       setLoading(false);
+    }
+  };
+
+  // 도착 체크 완료 후 '선착순 대진 생성' 단축 버튼. 모달/타입 고르기 없이 바로 만든다.
+  // 명단과 순서는 서버가 DB 의 도착 체크인에서 직접 읽으므로 payload 의 userIds
+  // 는 참고용이다 (DrawCreateModal 과 동일).
+  const handleQuickCreateArrival = async () => {
+    if (!schedule) return;
+    const validation = validateDrawCreation(schedule.scheduledAt);
+    if (!validation.isValid) {
+      showToast(validation.errorMessage || "지금은 대진을 만들 수 없습니다.", "error");
+      return;
+    }
+    const arrivalOrdered = participants
+      .filter((p) => p.status === "CONFIRMED" && p.arrivalOrder != null)
+      .sort((a, b) => (a.arrivalOrder ?? 0) - (b.arrivalOrder ?? 0));
+    const request: CreateDrawRequestWithIds = {
+      drawType: "ARRIVAL",
+      numberOfTotalPlayer: arrivalOrdered.length,
+      userIds: arrivalOrdered.filter((p) => p.userId != null).map((p) => p.userId!),
+      guestNames: arrivalOrdered
+        .filter((p) => p.userId == null)
+        .map((p) => p.guestName || "게스트"),
+      seedUserIds: [],
+      groupAUserIds: [],
+      groupBUserIds: [],
+    };
+    try {
+      await drawService.createDrawWithScheduleByIds(schedule.id, request);
+      await loadScheduleAndParticipants();
+      showToast("선착순 대진을 만들었습니다.", "success");
+    } catch (err: unknown) {
+      console.error("선착순 대진 생성 실패:", err);
+      const msg = (err as { response?: { data?: { message?: string } } })
+        ?.response?.data?.message;
+      showToast(msg || "선착순 대진 생성에 실패했습니다.", "error");
     }
   };
 
@@ -704,6 +743,7 @@ export default function ScheduleDetailPage() {
               scheduleId={Number(scheduleId)}
               participants={participants}
               onUpdated={setParticipants}
+              onQuickCreateArrival={schedule ? handleQuickCreateArrival : undefined}
             />
           )}
 
