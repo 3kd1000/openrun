@@ -1,8 +1,13 @@
-import React, { useCallback, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Clock, RotateCcw } from "lucide-react";
 import { participantService } from "../../../services/participantService";
 import type { Participant } from "../../../types/schedule";
 import { cn } from "../../../lib/utils";
+
+type ArrivalInput = { participantId: number; late?: boolean };
+
+/** 200ms 조용해지면 서버로 한 번에 보낸다. 빠른 연속 탭을 하나의 요청으로 합친다. */
+const SYNC_DEBOUNCE_MS = 200;
 
 interface Props {
   scheduleId: number;
@@ -26,10 +31,30 @@ interface Props {
  * 사람이 20분에 걸쳐 한 명씩 도착한다. 모달을 열어두고 버티는 대신 누를 때마다
  * 서버에 남긴다. 서버는 증분이 아니라 전체 목록을 받으므로 되돌리기와 순서
  * 변경이 같은 호출로 처리된다.
+ *
+ * <h3>탭 반응 속도</h3>
+ * 두 가지를 같이 쓴다. (1) 낙관적 업데이트: 탭 즉시 로컬에서 번호를 매겨
+ * 부모로 올린다. 화면은 서버 왕복을 기다리지 않는다. (2) 디바운스: 연속 탭을
+ * {@link SYNC_DEBOUNCE_MS}ms 동안 묶어 한 번만 서버에 보낸다. 서버가 idempotent
+ * 하게 전체 상태를 받는 구조여서 중간 탭은 버려도 최종 상태만 맞으면 된다.
+ * 응답이 돌아오면 늦게 도착한 것은 seq 로 걸러 낸다.
  */
 const ArrivalCheckInPanel: React.FC<Props> = ({ scheduleId, participants, onUpdated }) => {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // 최신 요청인지 판별하는 시퀀스. 늦게 도착한 응답이 새 탭의 결과를 덮어쓰지
+  // 않게 한다. 요청을 보낼 때 ++seq, 응답에서 seq 가 여전히 최신이면 적용.
+  const seqRef = useRef(0);
+
+  // 보류 중인 디바운스 타이머와 보낼 payload. 마지막 payload 하나만 들고 있는다.
+  const pendingRef = useRef<{ arrivals: ArrivalInput[]; timer: ReturnType<typeof setTimeout> } | null>(null);
+
+  // 언마운트/탭숨김 시 fire-and-forget 으로 flush 할 수 있게, 항상 최신 scheduleId 를 본다.
+  const scheduleIdRef = useRef(scheduleId);
+  useEffect(() => {
+    scheduleIdRef.current = scheduleId;
+  }, [scheduleId]);
 
   // 대진에 들어갈 수 있는 사람만 체크인 대상이다.
   const confirmed = useMemo(
@@ -52,25 +77,88 @@ const ArrivalCheckInPanel: React.FC<Props> = ({ scheduleId, participants, onUpda
 
   /** 현재 체크인 상태를 서버가 받는 형태로 만든다. */
   const currentArrivals = useCallback(
-    () => checkedIn.map((p) => ({ participantId: p.id, late: p.late ?? false })),
+    (): ArrivalInput[] => checkedIn.map((p) => ({ participantId: p.id, late: p.late ?? false })),
     [checkedIn]
   );
 
-  const submit = useCallback(
-    async (arrivals: { participantId: number; late?: boolean }[]) => {
-      setSaving(true);
-      setError(null);
-      try {
-        onUpdated(await participantService.updateCheckIns(scheduleId, arrivals));
-      } catch (e) {
-        console.error("도착 체크 저장 실패", e);
-        setError("저장하지 못했습니다. 다시 눌러주세요.");
-      } finally {
-        setSaving(false);
-      }
+  /** 서버를 기다리지 않고 부모 상태를 바로 갈아치운다. 번호는 배열 순서 그대로 1부터. */
+  const applyOptimistic = useCallback(
+    (arrivals: ArrivalInput[]) => {
+      const byPid = new Map<number, { order: number; late?: boolean }>();
+      arrivals.forEach((a, i) => byPid.set(a.participantId, { order: i + 1, late: a.late }));
+      onUpdated(
+        participants.map((p) => {
+          const u = byPid.get(p.id);
+          if (!u) {
+            return p.arrivalOrder != null ? { ...p, arrivalOrder: null } : p;
+          }
+          return { ...p, arrivalOrder: u.order, late: u.late ?? p.late ?? false };
+        })
+      );
     },
-    [scheduleId, onUpdated]
+    [participants, onUpdated]
   );
+
+  /** 디바운스 타이머 발화 시 실제 서버 호출. pendingRef 를 비우고 보낸다. */
+  const flush = useCallback(async () => {
+    const pending = pendingRef.current;
+    if (!pending) return;
+    clearTimeout(pending.timer);
+    pendingRef.current = null;
+
+    const mySeq = ++seqRef.current;
+    setError(null);
+    try {
+      const result = await participantService.updateCheckIns(scheduleIdRef.current, pending.arrivals);
+      if (mySeq === seqRef.current) onUpdated(result);
+    } catch (e) {
+      console.error("도착 체크 저장 실패", e);
+      if (mySeq === seqRef.current) setError("저장하지 못했습니다. 다시 눌러주세요.");
+    } finally {
+      if (mySeq === seqRef.current) setSaving(false);
+    }
+  }, [onUpdated]);
+
+  /** 탭이 들어오면 기존 타이머 취소하고 새로 건다. 마지막 탭 기준으로 한 번만 보낸다. */
+  const scheduleSync = useCallback((arrivals: ArrivalInput[]) => {
+    if (pendingRef.current) clearTimeout(pendingRef.current.timer);
+    setSaving(true);
+    const timer = setTimeout(() => {
+      void flush();
+    }, SYNC_DEBOUNCE_MS);
+    pendingRef.current = { arrivals, timer };
+  }, [flush]);
+
+  const submit = useCallback(
+    (arrivals: ArrivalInput[]) => {
+      applyOptimistic(arrivals);
+      scheduleSync(arrivals);
+    },
+    [applyOptimistic, scheduleSync]
+  );
+
+  // 탭을 숨기면 즉시 보낸다. 유저가 다른 앱을 보는 사이에도 서버는 최신이 된다.
+  useEffect(() => {
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") void flush();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => document.removeEventListener("visibilitychange", onVisibility);
+  }, [flush]);
+
+  // 언마운트 시 보류 중인 탭을 fire-and-forget 으로 내보낸다. SPA 네비게이션에서
+  // XHR 은 계속 살아서 완료된다. 컴포넌트가 사라진 뒤라 결과는 버린다.
+  useEffect(() => {
+    return () => {
+      const pending = pendingRef.current;
+      if (!pending) return;
+      clearTimeout(pending.timer);
+      pendingRef.current = null;
+      participantService
+        .updateCheckIns(scheduleIdRef.current, pending.arrivals)
+        .catch((e) => console.error("도착 체크 flush 실패(언마운트)", e));
+    };
+  }, []);
 
   /** 미체크인 → 맨 뒤에 추가. late 를 보내지 않아 서버가 시각으로 추정한다. */
   const addArrival = (participantId: number) =>
@@ -100,6 +188,11 @@ const ArrivalCheckInPanel: React.FC<Props> = ({ scheduleId, participants, onUpda
             <span className="text-muted-foreground">
               {checkedIn.length}/{confirmed.length}
             </span>
+            {saving && (
+              <span className="ml-1.5 text-xs font-normal text-muted-foreground">
+                저장 중…
+              </span>
+            )}
           </p>
           <p className="text-xs text-muted-foreground">
             도착한 순서대로 누르세요. 이 순서로 대진이 짜입니다.
@@ -109,8 +202,7 @@ const ArrivalCheckInPanel: React.FC<Props> = ({ scheduleId, participants, onUpda
           <button
             type="button"
             onClick={resetAll}
-            disabled={saving}
-            className="flex shrink-0 items-center gap-1 rounded-md px-2 py-2 text-xs text-muted-foreground hover:bg-muted disabled:opacity-50"
+            className="flex shrink-0 items-center gap-1 rounded-md px-2 py-2 text-xs text-muted-foreground hover:bg-muted"
           >
             <RotateCcw size={14} />
             전체 해제
@@ -133,9 +225,8 @@ const ArrivalCheckInPanel: React.FC<Props> = ({ scheduleId, participants, onUpda
               <button
                 type="button"
                 onClick={() => removeArrival(p.id)}
-                disabled={saving}
                 title="누르면 체크인 해제"
-                className="flex min-h-11 items-center gap-1.5 px-2.5 text-sm disabled:opacity-50"
+                className="flex min-h-11 items-center gap-1.5 px-2.5 text-sm"
               >
                 <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary text-[11px] font-bold text-primary-foreground tabular-nums">
                   {p.arrivalOrder}
@@ -145,11 +236,10 @@ const ArrivalCheckInPanel: React.FC<Props> = ({ scheduleId, participants, onUpda
               <button
                 type="button"
                 onClick={() => toggleLate(p.id, !p.late)}
-                disabled={saving}
                 title={p.late ? "지각 해제" : "지각 표시"}
                 aria-pressed={p.late ?? false}
                 className={cn(
-                  "flex min-h-11 items-center gap-1 border-l px-2 text-[11px] disabled:opacity-50",
+                  "flex min-h-11 items-center gap-1 border-l px-2 text-[11px]",
                   p.late
                     ? "border-amber-400 bg-amber-100 font-semibold text-amber-800"
                     : "border-border text-muted-foreground"
@@ -170,8 +260,7 @@ const ArrivalCheckInPanel: React.FC<Props> = ({ scheduleId, participants, onUpda
               key={p.id}
               type="button"
               onClick={() => addArrival(p.id)}
-              disabled={saving}
-              className="min-h-11 rounded-lg border border-dashed border-border px-3 text-sm text-muted-foreground hover:border-primary hover:text-foreground disabled:opacity-50"
+              className="min-h-11 rounded-lg border border-dashed border-border px-3 text-sm text-muted-foreground hover:border-primary hover:text-foreground"
             >
               {p.userName}
             </button>
