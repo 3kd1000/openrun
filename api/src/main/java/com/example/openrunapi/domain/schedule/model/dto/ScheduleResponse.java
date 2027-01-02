@@ -44,11 +44,29 @@ public class ScheduleResponse {
     private final Boolean isScheduleAdmin;   // 관리자 역할 (클럽: ADMIN/OWNER, 공개: 생성자) — PIN, 모집설정용
     private final Boolean canManageSchedule; // 편집/삭제/대진 권한 (생성자 OR 관리자)
 
+    /**
+     * 이 일정의 대진에 경기 결과가 하나라도 입력됐는지.
+     *
+     * <p>결과가 있으면 서버가 대진 재생성·삭제를 거부한다({@code validateNoGameResults}).
+     * 화면이 그걸 미리 알아야 버튼을 잠글 수 있어서 내려 준다. 예전에는 버튼이 멀쩡히
+     * 활성이라 누르고 나서야 에러로 알았고, 총무 입장에서는 "누르면 기록이 날아가나"
+     * 를 알 수 없었다.
+     *
+     * <p>상세 조회에서만 채운다. 목록 조회는 일정마다 한 번씩 더 세는 셈이 되므로
+     * {@code null} 로 둔다 — 목록에는 쓸 일도 없다.
+     */
+    private final Boolean hasGameResults;
+
     public ScheduleResponse(Schedule schedule, ClubRepository clubRepository, UserRepository userRepository) {
-        this(schedule, clubRepository, userRepository, null, null);
+        this(schedule, clubRepository, userRepository, null, null, null);
     }
 
     public ScheduleResponse(Schedule schedule, ClubRepository clubRepository, UserRepository userRepository, PermissionService permissionService, Long requestUserId) {
+        this(schedule, clubRepository, userRepository, permissionService, requestUserId, null);
+    }
+
+    public ScheduleResponse(Schedule schedule, ClubRepository clubRepository, UserRepository userRepository, PermissionService permissionService, Long requestUserId, Boolean hasGameResults) {
+        this.hasGameResults = hasGameResults;
         this.id = schedule.getId();
         this.clubId = schedule.getClubId();
 
