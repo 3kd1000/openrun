@@ -139,6 +139,7 @@ export const ScheduleFormSection: React.FC<ScheduleFormSectionProps> = ({
 
   const [selectedDate, setSelectedDate] = useState(defaultDate);
   const [selectedTime, setSelectedTime] = useState(defaultTime);
+  const whenChosen = !!selectedDate && !!selectedTime;
 
   /** 지금 펼쳐진 단계. 한 번에 하나만 펼친다.
    *  날짜가 아직 안 들어 있으면 1번(언제) 부터 연다. 프리필이 있을 때만
@@ -323,6 +324,12 @@ export const ScheduleFormSection: React.FC<ScheduleFormSectionProps> = ({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
+    // 버튼을 막아 두지만, 엔터 키 등 다른 경로로도 들어올 수 있다.
+    if (!whenChosen) {
+      setActiveStep("when");
+      return;
+    }
+
     const scheduledAt = `${selectedDate}T${selectedTime}:00`;
     const submitData: ScheduleFormData = {
       clubId: formData.clubId,
@@ -387,7 +394,7 @@ export const ScheduleFormSection: React.FC<ScheduleFormSectionProps> = ({
           index={1}
           label="언제 하나요?"
           active={activeStep === "when"}
-          done={!!selectedDate && !!selectedTime}
+          done={whenChosen}
           summary={
             selectedDate
               ? `${format(new Date(selectedDate + "T00:00:00"), "M월 d일 (E)", {
@@ -446,7 +453,7 @@ export const ScheduleFormSection: React.FC<ScheduleFormSectionProps> = ({
 
           <StepDoneButton
             onClick={() => setActiveStep(formData.courtVenue ? "no" : "venue")}
-            disabled={!selectedDate || !selectedTime}
+            disabled={!whenChosen}
             label="다음"
           />
         </StepBlock>
@@ -810,6 +817,15 @@ export const ScheduleFormSection: React.FC<ScheduleFormSectionProps> = ({
       />
 
       {/* 하단 액션 버튼 */}
+      {/* 날짜·시간이 비면 막는다. 1단계를 접으면 StepBlock 이 children 을
+          렌더링하지 않아 input 자체가 DOM 에서 사라지고, required 가 붙어
+          있어도 브라우저 검증이 돌지 않는다. 그대로 두면 scheduledAt 이
+          "T:00" 으로 전송된다. */}
+      {!whenChosen && (
+        <p className="mt-4 text-center text-sm text-[var(--color-text-secondary)]">
+          1번에서 날짜와 시간을 먼저 골라주세요.
+        </p>
+      )}
       <div className="flex gap-3 mt-4 pb-3">
         <Button
           type="button"
@@ -823,7 +839,7 @@ export const ScheduleFormSection: React.FC<ScheduleFormSectionProps> = ({
         <Button
           type="submit"
           className="flex-1 bg-emerald-500 hover:bg-emerald-600 text-white"
-          disabled={loading}
+          disabled={loading || !whenChosen}
         >
           {loading ? `${submitButtonText} 중...` : submitButtonText}
         </Button>

@@ -39,7 +39,7 @@ type CapacityFilter = "all" | "available" | "full" | "participated";
 
 // 선택 컨트롤(정원 필터 · 보기 전환)의 공통 색 규칙.
 //
-// 꽉 찬 색은 "누르면 뭔가 일어나는 것"(빠른 신청 / 일정 등록)에만 쓴다.
+// 꽉 찬 색은 "누르면 뭔가 일어나는 것"(일괄 신청 / 일정 등록)에만 쓴다.
 // 선택 상태는 테두리 + 옅은 바탕 + 글씨 굵기로만 표현해서, 같은 줄에 있는
 // 액션 버튼과 역할이 한눈에 구분되게 한다.
 //
@@ -98,7 +98,6 @@ const ScheduleListPage: React.FC = () => {
       saved === "calendar" || saved === "list" ? saved : "calendar"
     ) as ViewMode;
   });
-  const [selectedDate, setSelectedDate] = useState<Date | null>(null);
   const [filterDate, setFilterDate] = useState<Date | null>(null);
   const [capacityFilter, setCapacityFilter] = useState<CapacityFilter>("all");
   const [myParticipations, setMyParticipations] = useState<Set<number>>(
@@ -574,11 +573,10 @@ const ScheduleListPage: React.FC = () => {
     setViewMode("list");
   };
 
-  const handleDateDoubleClick = (date: Date) => {
-    // 더블클릭/롱프레스: 일정 생성 풀페이지로 이동
-    setSelectedDate(date);
-    const dateStr = format(date, "yyyy-MM-dd");
-    navigate(`/schedules/new?clubId=${selectedClubId}&date=${dateStr}`);
+  const handleDateDoubleClick = (_date: Date) => {
+    // 더블클릭/롱프레스: 일정 생성 풀페이지로 이동.
+    // 날짜는 넘기지 않는다 — 생성 폼에서 직접 고르게 한다.
+    navigate(`/schedules/new?clubId=${selectedClubId}`);
   };
 
   const handleScheduleClick = (schedule: Schedule) => {
@@ -716,106 +714,68 @@ const ScheduleListPage: React.FC = () => {
         {/* 클럽일정만 쓴다. 개인일정 탭은 화면에서 뺐다(코드 경로는 /schedules/my 로 남겨둠). */}
 
         {/* 액션 + 보기 전환.
-            캘린더 뷰에서는 "일정 등록" 을 한 줄 전체로 빼서 가장 눈에 띄게
-            한다 — 캘린더에 들어오는 주 목적이 새 일정 만들기이기 때문이다.
-            나머지(빠른 신청 + 보기 전환) 는 3칸 그리드로 밑줄에 둔다.
-            리스트 뷰에서는 기존대로 4칸 그리드 한 줄을 그대로 쓴다. 리스트를
-            보고 있을 때는 구체 일정을 빠르게 훑는 게 더 잦아서, 일정 등록을
-            유난히 크게 띄울 필요가 없다. 아래 정원 필터와 열 경계가
-            위아래로 맞아 한 판처럼 읽힌다.
+            "일정 등록" 을 한 줄 전체로 빼서 가장 눈에 띄게 한다 — 이 탭에
+            들어오는 주 목적이 새 일정 만들기인데, 4칸 중 한 칸이던 때는
+            보기 전환 버튼들과 구분이 안 됐다. 캘린더·리스트 어느 쪽을 보고
+            있든 같은 자리에 같은 크기로 있어야 손이 기억한다.
+            나머지(일괄 신청 + 보기 전환)는 3칸 그리드로 밑줄에 둔다.
             보기 전환을 스티키 밖으로 빼면 리스트뷰에서 위로 스크롤할 때 과거
             일정이 앞에 붙으면서 토글이 밀려 올라가 영영 닿지 않는다. */}
-        {viewMode === "calendar" && scheduleMode === "club" ? (
-          <>
-            <Button
-              className="h-12 w-full bg-secondary hover:bg-secondary/90 text-white text-base font-bold shadow-sm"
-              onClick={() => {
-                const dateStr = selectedDate ? format(selectedDate, "yyyy-MM-dd") : "";
-                const params = new URLSearchParams();
-                if (selectedClubId) params.set("clubId", String(selectedClubId));
-                if (dateStr) params.set("date", dateStr);
-                navigate(`/schedules/new?${params.toString()}`);
-              }}
-            >
-              + 일정 등록
-            </Button>
-            <div className="mt-1.5 grid grid-cols-3 gap-1.5">
-              <Button
-                className="h-10 w-full min-w-0 px-1 bg-primary hover:bg-primary/90 text-white"
-                onClick={() => setShowJoinModal(true)}
-              >
-                빠른 신청
-              </Button>
-              {([
-                { mode: "calendar" as ViewMode, label: "캘린더", Icon: Calendar },
-                { mode: "list" as ViewMode, label: "리스트", Icon: List },
-              ]).map(({ mode, label, Icon }) => {
-                const isActive = viewMode === mode;
-                return (
-                  <Button
-                    key={mode}
-                    variant="outline"
-                    aria-pressed={isActive}
-                    className={cn(
-                      "h-10 w-full min-w-0 gap-1.5 px-1",
-                      isActive ? selectPicked : selectIdle
-                    )}
-                    onClick={() => handleViewModeChange(mode)}
-                  >
-                    <Icon size={15} />
-                    {label}
-                  </Button>
-                );
-              })}
-            </div>
-          </>
-        ) : (
-          <div className="grid grid-cols-4 gap-1.5">
-            {scheduleMode === "club" && (
-              <>
-                <Button
-                  className="h-10 w-full min-w-0 px-1 bg-primary hover:bg-primary/90 text-white"
-                  onClick={() => setShowJoinModal(true)}
-                >
-                  빠른 신청
-                </Button>
-                <Button
-                  className="h-10 w-full min-w-0 px-1 bg-secondary hover:bg-secondary/90 text-white"
-                  onClick={() => {
-                    const dateStr = selectedDate ? format(selectedDate, "yyyy-MM-dd") : "";
-                    const params = new URLSearchParams();
-                    if (selectedClubId) params.set("clubId", String(selectedClubId));
-                    if (dateStr) params.set("date", dateStr);
-                    navigate(`/schedules/new?${params.toString()}`);
-                  }}
-                >
-                  일정 등록
-                </Button>
-              </>
-            )}
-            {([
-              { mode: "calendar" as ViewMode, label: "캘린더", Icon: Calendar },
-              { mode: "list" as ViewMode, label: "리스트", Icon: List },
-            ]).map(({ mode, label, Icon }) => {
-              const isActive = viewMode === mode;
-              return (
-                <Button
-                  key={mode}
-                  variant="outline"
-                  aria-pressed={isActive}
-                  className={cn(
-                    "h-10 w-full min-w-0 gap-1.5 px-1",
-                    isActive ? selectPicked : selectIdle
-                  )}
-                  onClick={() => handleViewModeChange(mode)}
-                >
-                  <Icon size={15} />
-                  {label}
-                </Button>
-              );
-            })}
-          </div>
+        {scheduleMode === "club" && (
+          <Button
+            // 예전엔 bg-secondary(#33475F 남색)를 꽉 채웠는데, 뱃지용 보조색이라
+            // 전폭 h-12 로 깔리니 검은 덩어리처럼 보였다. 전폭 h-12 라는 크기
+            // 자체가 이미 주목도를 주므로 진하게 채우지 않고, 연한 초록 바탕에
+            // 초록 테두리를 둘러 경계만 또렷하게 한다. 모서리는 앱 기준 16px.
+            className="h-12 w-full rounded-2xl bg-[var(--color-emerald-light)] text-[var(--color-emerald-dark)] text-base font-bold ring-1 ring-primary/40 hover:bg-[var(--color-emerald-light)]/70"
+            onClick={() => {
+              const params = new URLSearchParams();
+              if (selectedClubId) params.set("clubId", String(selectedClubId));
+              navigate(`/schedules/new?${params.toString()}`);
+            }}
+          >
+            + 일정 등록
+          </Button>
         )}
+        <div
+          className={cn(
+            "grid gap-1.5",
+            // 클럽일정이면 일괄신청 + 보기전환 2개 = 3칸. 아니면 보기전환만 2칸.
+            scheduleMode === "club" ? "mt-1.5 grid-cols-3" : "grid-cols-2"
+          )}
+        >
+          {scheduleMode === "club" && (
+            <Button
+              // 주버튼·보기전환까지 전부 초록이면 어지러워서 서로 구분이 안 된다.
+              // 여기만 보조색(#33475F 남색)으로 빼서 다른 종류의 동작임을 보인다.
+              className="h-10 w-full min-w-0 px-1 bg-secondary hover:bg-secondary/90 text-white"
+              onClick={() => setShowJoinModal(true)}
+            >
+              일괄 신청
+            </Button>
+          )}
+          {([
+            { mode: "calendar" as ViewMode, label: "캘린더", Icon: Calendar },
+            { mode: "list" as ViewMode, label: "리스트", Icon: List },
+          ]).map(({ mode, label, Icon }) => {
+            const isActive = viewMode === mode;
+            return (
+              <Button
+                key={mode}
+                variant="outline"
+                aria-pressed={isActive}
+                className={cn(
+                  "h-10 w-full min-w-0 gap-1.5 px-1",
+                  isActive ? selectPicked : selectIdle
+                )}
+                onClick={() => handleViewModeChange(mode)}
+              >
+                <Icon size={15} />
+                {label}
+              </Button>
+            );
+          })}
+        </div>
 
         {/* 필터 영역 */}
         <div className="mt-2 flex flex-col gap-2">
@@ -899,7 +859,7 @@ const ScheduleListPage: React.FC = () => {
         )}
       </div>
 
-      {/* 모달: 빠른 신청 (유지) */}
+      {/* 모달: 일괄 신청 (유지) */}
       {showJoinModal && (
         <ScheduleJoinModal
           onClose={() => setShowJoinModal(false)}

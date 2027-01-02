@@ -105,7 +105,7 @@ export function useBulkUpdateParticipants() {
   });
 }
 
-/** 빠른 신청 - 배치 참가신청/취소 */
+/** 일괄 신청 - 배치 참가신청/취소 */
 export function useBatchParticipation() {
   const queryClient = useQueryClient();
   return useMutation({

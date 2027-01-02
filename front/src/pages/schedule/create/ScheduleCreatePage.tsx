@@ -19,7 +19,6 @@ export default function ScheduleCreatePage() {
 
   // URL query params에서 초기값 추출
   const clubIdParam = searchParams.get("clubId");
-  const dateParam = searchParams.get("date");
 
   const currentClubId = clubIdParam && clubIdParam !== "null"
     ? parseInt(clubIdParam)
@@ -30,7 +29,6 @@ export default function ScheduleCreatePage() {
   const buildInitialData = () => {
     return {
       clubId: currentClubId,
-      ...(dateParam ? { scheduledAt: `${dateParam}T06:00:00` } : {}),
       courtName: "",
       maxCapacity: 4,
       cost: undefined,
