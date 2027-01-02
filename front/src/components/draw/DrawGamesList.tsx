@@ -106,13 +106,66 @@ const DrawGamesList: React.FC<DrawGamesListProps> = ({
               const isDraw = !isEditMode && game.result === "DRAW";
               const hasResult = isTeamAWinner || isTeamBWinner || isDraw;
 
+              /** 팀 이름 칩.
+               *  여백(px/py)은 승패와 상관없이 늘 같게 준다. 예전에는 승자와
+               *  무승부에만 px-1.5 를 붙여서, 어느 쪽이 이겼느냐에 따라 이름이
+               *  좌우로 6px 씩 밀렸다. 같은 라운드의 두 게임을 위아래로 보면
+               *  이름 칸이 어긋나 보이던 원인이다.
+               *  색은 "승자를 띄우는" 게 아니라 "패자를 물리는" 쪽으로 준다.
+               *  초록 글씨는 검은 글씨보다 약해서, 승자만 초록으로 칠하면
+               *  오히려 패자가 더 진하게 읽힌다. */
+              const teamClass = (outcome: "win" | "lose" | "draw" | null) =>
+                cn(
+                  "rounded px-1.5 py-0.5 text-base whitespace-nowrap overflow-hidden text-ellipsis min-w-0",
+                  "max-[768px]:text-sm max-[359px]:text-xs",
+                  outcome === "win" &&
+                    "bg-[var(--color-emerald)] text-white font-bold",
+                  outcome === "draw" && "bg-amber-100 text-amber-800 font-bold",
+                  // 패배에는 색을 주지 않는다. 로즈 계열을 넣어 봤는데 승/무/패가
+                  // 전부 칠해지니 산만하고 승자가 안 튄다. 물러나 있는 쪽이 낫다.
+                  outcome === "lose" &&
+                    "font-medium text-[var(--color-text-secondary)]",
+                  outcome === null && "font-medium text-[var(--color-text-primary)]",
+                );
+
+              const outcomeA = !hasResult
+                ? null
+                : isDraw
+                ? "draw"
+                : isTeamAWinner
+                ? "win"
+                : "lose";
+              const outcomeB = !hasResult
+                ? null
+                : isDraw
+                ? "draw"
+                : isTeamBWinner
+                ? "win"
+                : "lose";
+
+              /** 스코어도 이름과 같은 색을 입는다. 승/무 글자 칩을 따로 붙여 봤더니
+               *  좁은 화면(아이폰 16 등)에서 "세 글자 이름 + 칩" 이 들어가면서
+               *  이름이 잘렸다. 글자를 늘리는 대신 이미 자리를 차지하고 있는
+               *  스코어에 같은 강조를 줘서 한 덩어리로 읽히게 한다. */
+              const scoreClass = (outcome: typeof outcomeA) =>
+                cn(
+                  "rounded px-1 py-0.5 min-w-[20px] text-center text-base font-bold",
+                  "max-[768px]:text-sm max-[359px]:text-xs",
+                  outcome === "win" && "bg-[var(--color-emerald)] text-white",
+                  outcome === "draw" && "bg-amber-100 text-amber-800",
+                  (outcome === "lose" || outcome === null) &&
+                    "bg-[var(--color-bg-tertiary)] text-[var(--color-text-secondary)]",
+                );
+
               return (
                 <div
                   key={game.gameNo}
                   className={cn(
                     "grid items-center gap-1 px-2 py-1 rounded border-l-[3px] border-l-transparent",
                     // 기본 배경: 프로젝트 CSS 변수 사용
-                    hasResult ? "bg-[var(--color-bg-tertiary)]" : "bg-[var(--color-bg-secondary)]",
+                    // 결과가 있어도 행 배경은 그대로 둔다. 행까지 초록으로 깔면
+                    // 승자 강조가 배경에 묻혀 누가 이겼는지 안 보인다.
+                    "bg-[var(--color-bg-secondary)]",
                     // 편집 모드: 3컬럼, 읽기 모드: 2컬럼
                     isEditMode ? "grid-cols-[auto_1fr_auto]" : "grid-cols-[auto_1fr]",
                     // border-left 색상 (승리: 에메랄드, 무승부: 앰버)
@@ -131,21 +184,7 @@ const DrawGamesList: React.FC<DrawGamesListProps> = ({
                   <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-0.5 min-w-0">
                     {/* 팀 A 섹션 */}
                     <div className="flex items-center gap-1 justify-end min-w-0">
-                      <span
-                        className={cn(
-                          "text-base font-medium whitespace-nowrap overflow-hidden text-ellipsis min-w-0",
-                          "max-[768px]:text-sm max-[359px]:text-xs",
-                          // 승리팀 하이라이트 (에메랄드)
-                          isTeamAWinner && "bg-[var(--color-emerald-light)] text-[var(--color-emerald-dark)] font-bold rounded px-1.5 py-0.5",
-                          isDraw && "bg-amber-100 text-amber-800 font-bold rounded px-1.5 py-0.5",
-                          // 패배팀 (결과 없을 때와 동일)
-                          isTeamBWinner && "text-[var(--color-text-primary)]",
-                          // 결과 없을 때 기본
-                          !hasResult && "text-[var(--color-text-primary)]",
-                        )}
-                      >
-                        {teamANames}
-                      </span>
+                      <span className={teamClass(outcomeA)}>{teamANames}</span>
                       {matchId && (
                         <>
                           {isEditMode ? (
@@ -162,7 +201,7 @@ const DrawGamesList: React.FC<DrawGamesListProps> = ({
                               placeholder="0"
                             />
                           ) : hasExistingResult ? (
-                            <span className="text-base font-bold text-[var(--color-text-secondary)] bg-[var(--color-bg-tertiary)] rounded px-1 py-0.5 min-w-[20px] text-center max-[768px]:text-sm max-[359px]:text-xs">
+                            <span className={scoreClass(outcomeA)}>
                               {displayTeamAScore}
                             </span>
                           ) : null}
@@ -191,27 +230,13 @@ const DrawGamesList: React.FC<DrawGamesListProps> = ({
                               placeholder="0"
                             />
                           ) : hasExistingResult ? (
-                            <span className="text-base font-bold text-[var(--color-text-secondary)] bg-[var(--color-bg-tertiary)] rounded px-1 py-0.5 min-w-[20px] text-center max-[768px]:text-sm max-[359px]:text-xs">
+                            <span className={scoreClass(outcomeB)}>
                               {displayTeamBScore}
                             </span>
                           ) : null}
                         </>
                       )}
-                      <span
-                        className={cn(
-                          "text-base font-medium whitespace-nowrap overflow-hidden text-ellipsis min-w-0",
-                          "max-[768px]:text-sm max-[359px]:text-xs",
-                          // 승리팀 하이라이트 (에메랄드)
-                          isTeamBWinner && "bg-[var(--color-emerald-light)] text-[var(--color-emerald-dark)] font-bold rounded px-1.5 py-0.5",
-                          isDraw && "bg-amber-100 text-amber-800 font-bold rounded px-1.5 py-0.5",
-                          // 패배팀
-                          isTeamAWinner && "text-[var(--color-text-primary)]",
-                          // 결과 없을 때 기본
-                          !hasResult && "text-[var(--color-text-primary)]",
-                        )}
-                      >
-                        {teamBNames}
-                      </span>
+                      <span className={teamClass(outcomeB)}>{teamBNames}</span>
                     </div>
                   </div>
 

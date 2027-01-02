@@ -188,7 +188,7 @@ const ScheduleJoinModal: React.FC<Props> = ({ onClose, onSuccess }) => {
     <Dialog open={true} onOpenChange={(open) => { if (!open && !saving) onClose(); }}>
       <DialogContent className="max-w-[700px] w-[95vw] max-h-[95vh] flex flex-col p-0 gap-0 overflow-hidden">
         <DialogHeader className="px-6 py-4 border-b shrink-0">
-          <DialogTitle>빠른 신청</DialogTitle>
+          <DialogTitle>일괄 신청</DialogTitle>
         </DialogHeader>
 
         <div className="flex flex-col gap-4 overflow-hidden flex-1 px-6 py-4 max-[768px]:px-3 max-[768px]:py-3 max-[768px]:gap-3">
