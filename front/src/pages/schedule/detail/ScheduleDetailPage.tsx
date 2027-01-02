@@ -671,11 +671,17 @@ export default function ScheduleDetailPage() {
                     size="sm"
                     className="text-xs text-red-600 hover:text-red-700"
                     onClick={handleDeleteDraw}
-                    disabled={loading || isPastDate(schedule.scheduledAt)}
+                    disabled={
+                      loading ||
+                      isPastDate(schedule.scheduledAt) ||
+                      !!schedule.hasGameResults
+                    }
                     title={
-                      isPastDate(schedule.scheduledAt)
-                        ? "이미 지난 경기에는 대진표를 삭제할 수 없습니다."
-                        : undefined
+                      schedule.hasGameResults
+                        ? "경기 결과가 입력된 대진표는 삭제할 수 없습니다."
+                        : isPastDate(schedule.scheduledAt)
+                          ? "이미 지난 경기에는 대진표를 삭제할 수 없습니다."
+                          : undefined
                     }
                   >
                     삭제
@@ -744,6 +750,8 @@ export default function ScheduleDetailPage() {
               participants={participants}
               onUpdated={setParticipants}
               onQuickCreateArrival={schedule ? handleQuickCreateArrival : undefined}
+              drawExists={!!schedule?.drawType}
+              hasGameResults={!!schedule?.hasGameResults}
             />
           )}
 

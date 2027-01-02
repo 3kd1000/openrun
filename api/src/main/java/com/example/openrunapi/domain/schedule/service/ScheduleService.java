@@ -128,7 +128,9 @@ public class ScheduleService {
             permissionService.requireClubMembership(userId, schedule.getClubId());
         }
 
-        return new ScheduleResponse(schedule, clubRepository, userRepository, permissionService, userId);
+        // 경기 결과 유무를 같이 내려 화면이 대진 재생성/삭제 버튼을 미리 잠글 수 있게 한다.
+        return new ScheduleResponse(schedule, clubRepository, userRepository, permissionService, userId,
+                matchRepository.existsResultByScheduleId(scheduleId));
     }
 
     /**

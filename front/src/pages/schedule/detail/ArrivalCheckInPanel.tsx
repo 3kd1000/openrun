@@ -20,6 +20,14 @@ interface Props {
    * 서버가 최신 도착 순서를 본 상태에서 대진을 짜게 한다. 없으면 버튼이 뜨지 않는다.
    */
   onQuickCreateArrival?: () => void | Promise<void>;
+  /** 이미 대진이 있는지. 있으면 버튼이 "다시 만들기" 가 된다. */
+  drawExists?: boolean;
+  /**
+   * 경기 결과가 하나라도 입력됐는지. 서버는 결과가 있는 대진의 재생성을 거부하므로
+   * (validateNoGameResults) 버튼을 아예 잠근다. 예전에는 버튼이 활성이라 총무가
+   * "누르면 오늘 입력한 결과가 날아가나" 를 눌러 보기 전까지 알 수 없었다.
+   */
+  hasGameResults?: boolean;
 }
 
 /**
@@ -45,7 +53,14 @@ interface Props {
  * 하게 전체 상태를 받는 구조여서 중간 탭은 버려도 최종 상태만 맞으면 된다.
  * 응답이 돌아오면 늦게 도착한 것은 seq 로 걸러 낸다.
  */
-const ArrivalCheckInPanel: React.FC<Props> = ({ scheduleId, participants, onUpdated, onQuickCreateArrival }) => {
+const ArrivalCheckInPanel: React.FC<Props> = ({
+  scheduleId,
+  participants,
+  onUpdated,
+  onQuickCreateArrival,
+  drawExists = false,
+  hasGameResults = false,
+}) => {
   const [saving, setSaving] = useState(false);
   const [creatingDraw, setCreatingDraw] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -204,6 +219,10 @@ const ArrivalCheckInPanel: React.FC<Props> = ({ scheduleId, participants, onUpda
     (checkedIn.length === 8 || checkedIn.length === 9) &&
     checkedIn.length === confirmed.length;
 
+  // 결과가 들어간 뒤로는 버튼을 숨긴다. 잠긴 버튼을 남겨 두면 "왜 안 눌리지" 가
+  // 되고, 결과까지 입력한 시점에는 대진을 다시 만들 일 자체가 없다.
+  const showQuickCreate = arrivalDrawReady && !hasGameResults;
+
   if (confirmed.length === 0) return null;
 
   return (
@@ -300,15 +319,32 @@ const ArrivalCheckInPanel: React.FC<Props> = ({ scheduleId, participants, onUpda
         <p className="text-xs text-muted-foreground">전원 도착했습니다.</p>
       )}
 
-      {arrivalDrawReady && (
-        <button
-          type="button"
-          onClick={handleQuickCreate}
-          disabled={creatingDraw}
-          className="mt-3 flex w-full items-center justify-center rounded-md bg-primary px-3 py-2.5 text-sm font-semibold text-primary-foreground shadow-sm hover:opacity-90 disabled:opacity-60"
-        >
-          {creatingDraw ? "대진 생성 중…" : `선착순 대진 생성 (${checkedIn.length}명)`}
-        </button>
+      {showQuickCreate && (
+        <>
+          <button
+            type="button"
+            onClick={handleQuickCreate}
+            disabled={creatingDraw}
+            className="mt-3 flex w-full items-center justify-center rounded-md bg-primary px-3 py-2.5 text-sm font-semibold text-primary-foreground shadow-sm hover:opacity-90 disabled:opacity-60"
+          >
+            {creatingDraw
+              ? "대진 생성 중…"
+              : drawExists
+                ? `선착순 대진 다시 만들기 (${checkedIn.length}명)`
+                : `선착순 대진 생성 (${checkedIn.length}명)`}
+          </button>
+          {drawExists && !creatingDraw && (
+            <p className="mt-1.5 text-xs text-muted-foreground">
+              지금 있는 대진을 지우고 새로 짭니다. 경기 결과를 입력한 뒤에는 다시 만들 수 없어요.
+            </p>
+          )}
+        </>
+      )}
+
+      {arrivalDrawReady && hasGameResults && (
+        <p className="mt-3 text-xs text-muted-foreground">
+          경기 결과가 입력되어 대진을 다시 만들 수 없습니다.
+        </p>
       )}
     </div>
   );

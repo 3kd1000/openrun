@@ -26,10 +26,12 @@ export interface Schedule {
   reservedByUserId?: number;
   reservedByUserName?: string;
   participationStartAt?: string | null; // ISO 8601 format
-  drawType?: 'AA' | 'AB' | 'SEED' | null;
+  drawType?: 'AA' | 'AB' | 'SEED' | 'MANUAL' | 'ARRIVAL' | null;
   matchType?: MatchType;
   isDrawValid?: boolean | null;
   drawCreatedAt?: string | null;
+  /** 경기 결과가 하나라도 입력됐는지. 상세 조회에서만 채워진다 (목록은 undefined). */
+  hasGameResults?: boolean | null;
   isScheduleAdmin?: boolean | null;   // 관리자 역할 (PIN, 모집설정)
   canManageSchedule?: boolean | null; // 편집/삭제/대진 권한 (생성자 OR 관리자)
   createdByUserId?: number;
