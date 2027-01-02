@@ -715,58 +715,107 @@ const ScheduleListPage: React.FC = () => {
       <div className="sticky top-[var(--app-header-h,49px)] z-[99] bg-background px-4 pb-3 pt-3 shadow-sm">
         {/* 클럽일정만 쓴다. 개인일정 탭은 화면에서 뺐다(코드 경로는 /schedules/my 로 남겨둠). */}
 
-        {/* 액션 + 보기 전환을 한 줄에.
-            아래 정원 필터와 같은 4칸 그리드에 같은 gap을 써서 칸 경계가 위아래로
-            정확히 맞는다. 보기 전환은 버튼 두 개 폭(2칸)을 차지해 오른쪽 끝이
-            필터 줄 오른쪽 끝과 떨어진다. 스티키가 3줄에서 2줄로 줄어
-            아래 캘린더/리스트 영역이 그만큼 넓어진다.
+        {/* 액션 + 보기 전환.
+            캘린더 뷰에서는 "일정 등록" 을 한 줄 전체로 빼서 가장 눈에 띄게
+            한다 — 캘린더에 들어오는 주 목적이 새 일정 만들기이기 때문이다.
+            나머지(빠른 신청 + 보기 전환) 는 3칸 그리드로 밑줄에 둔다.
+            리스트 뷰에서는 기존대로 4칸 그리드 한 줄을 그대로 쓴다. 리스트를
+            보고 있을 때는 구체 일정을 빠르게 훑는 게 더 잦아서, 일정 등록을
+            유난히 크게 띄울 필요가 없다. 아래 정원 필터와 열 경계가
+            위아래로 맞아 한 판처럼 읽힌다.
             보기 전환을 스티키 밖으로 빼면 리스트뷰에서 위로 스크롤할 때 과거
             일정이 앞에 붙으면서 토글이 밀려 올라가 영영 닿지 않는다. */}
-        <div className="grid grid-cols-4 gap-1.5">
-          {scheduleMode === "club" && (
-            <>
+        {viewMode === "calendar" && scheduleMode === "club" ? (
+          <>
+            <Button
+              className="h-12 w-full bg-secondary hover:bg-secondary/90 text-white text-base font-bold shadow-sm"
+              onClick={() => {
+                const dateStr = selectedDate ? format(selectedDate, "yyyy-MM-dd") : "";
+                const params = new URLSearchParams();
+                if (selectedClubId) params.set("clubId", String(selectedClubId));
+                if (dateStr) params.set("date", dateStr);
+                navigate(`/schedules/new?${params.toString()}`);
+              }}
+            >
+              + 일정 등록
+            </Button>
+            <div className="mt-1.5 grid grid-cols-3 gap-1.5">
               <Button
                 className="h-10 w-full min-w-0 px-1 bg-primary hover:bg-primary/90 text-white"
                 onClick={() => setShowJoinModal(true)}
               >
                 빠른 신청
               </Button>
-              <Button
-                className="h-10 w-full min-w-0 px-1 bg-secondary hover:bg-secondary/90 text-white"
-                onClick={() => {
-                  const dateStr = selectedDate ? format(selectedDate, "yyyy-MM-dd") : "";
-                  const params = new URLSearchParams();
-                  if (selectedClubId) params.set("clubId", String(selectedClubId));
-                  if (dateStr) params.set("date", dateStr);
-                  navigate(`/schedules/new?${params.toString()}`);
-                }}
-              >
-                일정 등록
-              </Button>
-            </>
-          )}
-          {([
-            { mode: "calendar" as ViewMode, label: "캘린더", Icon: Calendar },
-            { mode: "list" as ViewMode, label: "리스트", Icon: List },
-          ]).map(({ mode, label, Icon }) => {
-            const isActive = viewMode === mode;
-            return (
-              <Button
-                key={mode}
-                variant="outline"
-                aria-pressed={isActive}
-                className={cn(
-                  "h-10 w-full min-w-0 gap-1.5 px-1",
-                  isActive ? selectPicked : selectIdle
-                )}
-                onClick={() => handleViewModeChange(mode)}
-              >
-                <Icon size={15} />
-                {label}
-              </Button>
-            );
-          })}
-        </div>
+              {([
+                { mode: "calendar" as ViewMode, label: "캘린더", Icon: Calendar },
+                { mode: "list" as ViewMode, label: "리스트", Icon: List },
+              ]).map(({ mode, label, Icon }) => {
+                const isActive = viewMode === mode;
+                return (
+                  <Button
+                    key={mode}
+                    variant="outline"
+                    aria-pressed={isActive}
+                    className={cn(
+                      "h-10 w-full min-w-0 gap-1.5 px-1",
+                      isActive ? selectPicked : selectIdle
+                    )}
+                    onClick={() => handleViewModeChange(mode)}
+                  >
+                    <Icon size={15} />
+                    {label}
+                  </Button>
+                );
+              })}
+            </div>
+          </>
+        ) : (
+          <div className="grid grid-cols-4 gap-1.5">
+            {scheduleMode === "club" && (
+              <>
+                <Button
+                  className="h-10 w-full min-w-0 px-1 bg-primary hover:bg-primary/90 text-white"
+                  onClick={() => setShowJoinModal(true)}
+                >
+                  빠른 신청
+                </Button>
+                <Button
+                  className="h-10 w-full min-w-0 px-1 bg-secondary hover:bg-secondary/90 text-white"
+                  onClick={() => {
+                    const dateStr = selectedDate ? format(selectedDate, "yyyy-MM-dd") : "";
+                    const params = new URLSearchParams();
+                    if (selectedClubId) params.set("clubId", String(selectedClubId));
+                    if (dateStr) params.set("date", dateStr);
+                    navigate(`/schedules/new?${params.toString()}`);
+                  }}
+                >
+                  일정 등록
+                </Button>
+              </>
+            )}
+            {([
+              { mode: "calendar" as ViewMode, label: "캘린더", Icon: Calendar },
+              { mode: "list" as ViewMode, label: "리스트", Icon: List },
+            ]).map(({ mode, label, Icon }) => {
+              const isActive = viewMode === mode;
+              return (
+                <Button
+                  key={mode}
+                  variant="outline"
+                  aria-pressed={isActive}
+                  className={cn(
+                    "h-10 w-full min-w-0 gap-1.5 px-1",
+                    isActive ? selectPicked : selectIdle
+                  )}
+                  onClick={() => handleViewModeChange(mode)}
+                >
+                  <Icon size={15} />
+                  {label}
+                </Button>
+              );
+            })}
+          </div>
+        )}
 
         {/* 필터 영역 */}
         <div className="mt-2 flex flex-col gap-2">
